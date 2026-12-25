@@ -1,0 +1,78 @@
+# Push a tag starting with "app" (for example app3.2.0) and this builds a debug
+# arm64 APK on GitHub Actions, uploads it as a workflow artifact, and attaches it
+# to the tag's GitHub Release. "Run workflow" builds the same APK without a release.
+# Debug APKs are signed with the runner's debug key: fine for sideloading as a fresh
+# install, not for updating a release-signed copy. Signed updater releases use
+# release.yml on a v<version> tag.
+name: Build APK
+
+on:
+  push:
+    tags: ["app*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: jarvis-studio-gui
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: jarvis-studio-gui/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android, wasm32-unknown-unknown
+      - name: Install packages
+        run: npm ci
+      - name: Build debug APK
+        env:
+          NDK_HOME: ${{ env.ANDROID_NDK_LATEST_HOME }}
+        run: npx tauri android build --debug --apk --target aarch64
+      - name: Name the APK
+        id: apk
+        run: |
+          set -euo pipefail
+          version=$(node -p "require('./package.json').version")
+          source=$(find src-tauri/gen/android/app/build/outputs/apk -name '*.apk' | head -n 1)
+          if [ -z "$source" ]; then
+            echo "::error::No APK produced under src-tauri/gen/android/app/build/outputs/apk"
+            exit 1
+          fi
+          name="JARVIS-v${version}-arm64-debug.apk"
+          cp "$source" "$name"
+          echo "path=jarvis-studio-gui/$name" >> "$GITHUB_OUTPUT"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+      - name: Keep the APK as an artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: jarvis-apk
+          path: ${{ steps.apk.outputs.path }}
+      - name: Publish the tag's GitHub Release
+        if: startsWith(github.ref, 'refs/tags/app')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APK_PATH: ${{ steps.apk.outputs.path }}
+          APK_NAME: ${{ steps.apk.outputs.name }}
+        run: |
+          set -euo pipefail
+          notes="Debug arm64 APK built from \`$GITHUB_SHA\` on $GITHUB_REF_NAME by GitHub Actions. Install on Android 7.0+; uninstall any older release-signed copy first."
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "$APK_PATH" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "$APK_PATH" \
+              --title "JARVIS $GITHUB_REF_NAME" \
+              --notes "$notes" \
+              --verify-tag
+          fi
