@@ -38,6 +38,9 @@ pub struct PlanInput {
     pub auto_model: bool,
     /// `cfg.model`.
     pub model: Option<String>,
+    /// `cfg.customModel`: the saved model id for the user's Custom provider.
+    #[serde(default)]
+    pub custom_model: Option<String>,
     /// `cfg.autoSwitchModels !== false`.
     pub auto_switch: bool,
     /// The turn's requested `ChatModelClass`, if any.
@@ -206,6 +209,25 @@ pub fn plan(input: &PlanInput) -> RoutePlan {
             models(&groq_models)
         } else if provider == google {
             models(&google_models)
+        } else if provider == "custom" {
+            let id = js::trim(input.custom_model.as_deref().unwrap_or_default()).to_owned();
+            // Auto on Custom uses the saved customModel; a directly configured model
+            // works on its own when no separate customModel was stored.
+            let id = if id.is_empty() {
+                let m = js::trim(input.model.as_deref().unwrap_or_default()).to_owned();
+                if m.eq_ignore_ascii_case("auto") {
+                    String::new()
+                } else {
+                    m
+                }
+            } else {
+                id
+            };
+            if id.is_empty() {
+                models(&[])
+            } else {
+                models(std::slice::from_ref(&id))
+            }
         } else if input.pooled.iter().any(|p| p == provider) {
             Step::Pooled {
                 provider: provider.to_owned(),
@@ -224,16 +246,18 @@ pub fn plan(input: &PlanInput) -> RoutePlan {
         } else {
             "groq"
         };
-        // Image models only make images; never route chat through one.
-        let (provider, model) = if model_class_for(configured) == ModelClass::Image {
-            if provider == "groq" {
-                (provider, d.groq.as_str())
+        // Image models only make images; never route chat through one. A Custom
+        // provider's ids are whatever the user's gateway serves, so they are exempt.
+        let (provider, model) =
+            if provider != "custom" && model_class_for(configured) == ModelClass::Image {
+                if provider == "groq" {
+                    (provider, d.groq.as_str())
+                } else {
+                    (google, google_default.as_str())
+                }
             } else {
-                (google, google_default.as_str())
-            }
-        } else {
-            (provider, configured)
-        };
+                (provider, configured)
+            };
         Head {
             provider: provider.to_owned(),
             model: Some(model.to_owned()),
@@ -323,6 +347,7 @@ mod tests {
             provider_scope: Some(scope.into()),
             auto_model,
             model: Some(model.into()),
+            custom_model: None,
             auto_switch,
             requested_class: Some("smart".into()),
             defaults: Defaults {
@@ -420,6 +445,36 @@ mod tests {
                 }
             ]
         );
+    }
+
+    #[test]
+    fn a_custom_scope_leads_and_keeps_the_saved_model_in_auto() {
+        // A pinned custom model leads on the custom provider, then the ladder still
+        // falls back to the remaining providers when switching is on.
+        let pinned = plan(&input(false, "custom", "vendor/model-x", true));
+        assert_eq!(
+            pinned.head,
+            Head {
+                provider: "custom".into(),
+                model: Some("vendor/model-x".into())
+            }
+        );
+        assert_eq!(pinned.steps[0], Step::Scoped);
+        assert_eq!(pinned.steps[1], models("custom", &["vendor/model-x"]));
+        // Auto on the custom provider uses its saved model as the built-in pick.
+        let mut auto = input(true, "custom", "", true);
+        auto.custom_model = Some(" vendor/model-y ".into());
+        let p = plan(&auto);
+        assert_eq!(
+            p.head,
+            Head {
+                provider: "custom".into(),
+                model: Some("vendor/model-y".into())
+            }
+        );
+        // A custom id that looks like an image model is still the provider's model.
+        let imageish = plan(&input(false, "custom", "vendor/flux-image", false));
+        assert_eq!(imageish.head.model.as_deref(), Some("vendor/flux-image"));
     }
 
     #[test]

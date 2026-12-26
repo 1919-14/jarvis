@@ -309,8 +309,9 @@ const SH = {
     uniform float uR, uRot, uScale, uA;
     uniform vec2 uC;
     out float vA;
+    out float vT;
     void main() {
-      vec2 q; float a, s;
+      vec2 q; float a, s; float t = .5;
       if (aP.w > .5) {
         float ang = aP.y + (aP.x > 1.5 ? -uRot : uRot) * .7;
         q = vec2(cos(ang), sin(ang) * .96) * aP.x * uR;
@@ -323,16 +324,21 @@ const SH = {
         q = vec2(X, aP.y) * uR;
         a = .16 + .84 * pow((Z + 1.) * .5, 1.6);
         s = (1.8 + .9 * (Z + 1.)) * .57;
+        t = X * .5 + .5;
       }
       vec4 c = uVP * uM * vec4(uC + q, 4., 1.);
       gl_Position = c;
       gl_PointSize = max(1., s * uScale / c.w);
       vA = a * uA;
+      vT = t;
     }`,
     `#version 300 es
     precision highp float;
-    in float vA; out vec4 o;
-    void main() { o = vec4(vec3(.275, .851, .918) * vA, vA); }`,
+    in float vA; in float vT; out vec4 o;
+    void main() {
+      vec3 col = mix(vec3(.42, .82, .99), vec3(.64, .51, .97), vT);
+      o = vec4(col * vA, vA);
+    }`,
   ],
 };
 

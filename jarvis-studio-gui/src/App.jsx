@@ -1534,7 +1534,11 @@ export default function App() {
                 As before for “{phoneApproval.usual}”. Cancel if you meant someone else.
               </div>
             )}
-            {phoneApproval.file && <div className="perm-quote">📎 {phoneApproval.file}</div>}
+            {phoneApproval.file && (
+              <div className="perm-quote">
+                <Icon name="paperclip" size={14} /> {phoneApproval.file}
+              </div>
+            )}
             <PhoneMessageWords
               key={phoneApproval.decisionId ?? phoneApproval.target}
               text={phoneApproval.text}

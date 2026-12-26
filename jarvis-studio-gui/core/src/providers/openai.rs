@@ -88,7 +88,78 @@ pub fn chat_reasoning_effort(
     }
 }
 
-/// What a call written out as text looks like, rather than words for the user.
+/// Where a user-supplied OpenAI-compatible base URL's chat and models endpoints live.
+///
+/// Accepts a bare origin (`https://api.tokenrouter.com` → `/v1/chat/completions`), the
+/// conventional base (`https://api.tokenrouter.com/v1` → `/chat/completions`), or a full
+/// `…/chat/completions` URL. Trailing slashes are ignored. `None` for anything that is
+/// not an http(s) URL with a host, or that carries userinfo/query/fragment. The key is
+/// later sent to this host, so the shell and Settings both reject those shapes.
+fn custom_endpoints(base: &str) -> Option<(String, String)> {
+    let text = js::trim(base).trim_end_matches('/');
+    let lower = text.to_ascii_lowercase();
+    let scheme_len = if lower.starts_with("https://") {
+        8
+    } else if lower.starts_with("http://") {
+        7
+    } else {
+        return None;
+    };
+    let rest = &text[scheme_len..];
+    let host_end = rest.find('/').unwrap_or(rest.len());
+    let host = &rest[..host_end];
+    if host.is_empty()
+        || host.contains('@')
+        || host.contains('?')
+        || host.contains('#')
+        || host.chars().any(|c| c.is_whitespace() || c.is_control())
+    {
+        return None;
+    }
+    let path = &rest[host_end..];
+    if path.contains('?') || path.contains('#') || path.chars().any(char::is_whitespace) {
+        return None;
+    }
+    let without_chat = if path.to_ascii_lowercase().ends_with("/chat/completions") {
+        Some(&text[..text.len() - "/chat/completions".len()])
+    } else {
+        None
+    };
+    let root = without_chat.unwrap_or(text).trim_end_matches('/');
+    let path = if without_chat.is_some() {
+        path[..path.len() - "/chat/completions".len()].to_owned()
+    } else {
+        path.to_owned()
+    };
+    let models_base = if without_chat.is_some() || path.to_ascii_lowercase().ends_with("/v1") {
+        root.to_owned()
+    } else if path.is_empty() {
+        format!("{root}/v1")
+    } else {
+        root.to_owned()
+    };
+    let chat_base = if path.is_empty() && without_chat.is_none() {
+        format!("{root}/v1")
+    } else {
+        root.to_owned()
+    };
+    Some((
+        format!("{chat_base}/chat/completions"),
+        format!("{models_base}/models"),
+    ))
+}
+
+/// The chat-completions URL for a Custom provider base URL, or `None` if it is invalid.
+pub fn custom_chat_url(base: &str) -> Option<String> {
+    custom_endpoints(base).map(|(chat, _)| chat)
+}
+
+/// The models-listing URL for a Custom provider base URL, or `None` if it is invalid.
+pub fn custom_models_url(base: &str) -> Option<String> {
+    custom_endpoints(base).map(|(_, models)| models)
+}
+
+/// A call written out as text looks like, rather than words for the user.
 const CALL_MARKUP: &str = r#"<function|<tool_call|</?tool_calls?>|<\|[a-z_]+\|>|\bto=functions\.|^[\[{]|```(?:json)?\s*[\[{]|"name"\s*:\s*"[^"]*"\s*,\s*"(?:arguments|parameters|args)"|\b[a-z]+_[a-z_]+\s*\(\s*\{"#;
 
 /// A forced call (tool_choice "required") that the model answered in words: Groq returns

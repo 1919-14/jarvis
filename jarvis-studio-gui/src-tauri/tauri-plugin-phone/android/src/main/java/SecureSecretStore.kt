@@ -37,7 +37,7 @@ internal class SecureSecretStore(
         private const val GCM_TAG_BITS = 128
         internal val ALLOWED_NAMES = setOf(
             "geminiKey", "groqKey", "vertexSaJson", "openrouterKey", "mistralKey", "nvidiaKey",
-            "tavilyKey", "keenableKey", "telegramToken",
+            "customKey", "tavilyKey", "keenableKey", "telegramToken",
         )
         /** One MCP server's bearer token: the id is the server's random id. */
         internal val MCP_TOKEN_NAME = Regex("^mcpToken_[a-f0-9]{16}$")

@@ -262,9 +262,11 @@ function Effects({ mood, act }) {
     );
   if (act === "beep")
     fx.push(
-      <text key="note" className="blip-fx blip-fx--note" x="70" y="16">
-        ♪
-      </text>,
+      <g key="note" className="blip-fx blip-fx--note">
+        <path d="M66 12V6l6-1.5V11" />
+        <circle cx="64.5" cy="12.5" r="1.6" />
+        <circle cx="70.5" cy="10.5" r="1.6" />
+      </g>,
     );
   if (mood === "listening")
     fx.push(

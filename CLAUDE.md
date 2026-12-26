@@ -62,7 +62,7 @@ Releases: bump the version (`package.json` + lockfile, `src-tauri/tauri.conf.jso
 tag exactly `v<version>` (never make a release by hand); `.github/workflows/release.yml` checks, builds a signed APK and publishes
 the GitHub release (README ▸ Releasing has the signing secrets it needs).
 
-Quick APK builds: push any tag starting with `app` (for example `app3.2.0`);
+Quick APK builds: push any tag starting with `app` (for example `app3.2.1`);
 `.github/workflows/build-apk.yml` builds a debug arm64 APK, uploads it as the `jarvis-apk`
 artifact and attaches it to that tag's GitHub Release. No signing secrets needed.
 

@@ -14,7 +14,7 @@ import type { ChatMessage, ToolCall, ToolDeclaration } from "../types";
 import { parseToolArguments } from "../tools/validation";
 import { toOpenAITools } from "../tools/registry";
 import { platformFetch } from "../tools/httpClient";
-import { GROQ_DEFAULT } from "../resolveConfig";
+import { GROQ_DEFAULT, TOKENROUTER_BASE_URL } from "../resolveConfig";
 import { ProviderError, retryAfterMsFrom } from "../errorClass";
 import * as quota from "../quota";
 import { coreCall } from "../core";
@@ -74,7 +74,40 @@ export const OPENAI_COMPAT = {
     modelsUrl: "https://integrate.api.nvidia.com/v1/models",
     maxTokensField: "max_tokens",
   },
+  /** User-entered OpenAI-compatible endpoint (TokenRouter by default, or any
+   *  gateway). Its URL comes from `cfg.customBaseUrl`; the fields here are
+   *  placeholders so it shares the same wire shape and factory. */
+  custom: {
+    label: "Custom provider",
+    chatUrl: "",
+    modelsUrl: "",
+    maxTokensField: "max_tokens",
+  },
 } satisfies Record<string, CompatPreset>;
+
+/** Normalize the Custom provider's base URL to its chat-completions URL. Rust:
+ *  `providers.custom_chat_url` (pure, rejects non-http(s) and userinfo/query). */
+export function customChatUrl(base: string): string {
+  const url = coreCall<string | null>("providers.custom_chat_url", base || "");
+  if (!url) {
+    throw new Error(
+      `Custom provider base URL is missing or invalid. Use an http(s) URL such as ${TOKENROUTER_BASE_URL}.`,
+    );
+  }
+  return url;
+}
+
+/** Normalize the Custom provider's base URL to its models-listing URL. Rust:
+ *  `providers.custom_models_url`. */
+export function customModelsUrl(base: string): string {
+  const url = coreCall<string | null>("providers.custom_models_url", base || "");
+  if (!url) {
+    throw new Error(
+      `Custom provider base URL is missing or invalid. Use an http(s) URL such as ${TOKENROUTER_BASE_URL}.`,
+    );
+  }
+  return url;
+}
 
 export type CompatId = keyof typeof OPENAI_COMPAT;
 
@@ -101,28 +134,45 @@ export class OpenAICompatProvider implements LLMProvider {
     this.preset = OPENAI_COMPAT[id];
   }
 
+  /** User-facing provider name for error messages. */
+  private get label(): string {
+    return this.preset.label;
+  }
+
+  /** Chat-completions URL for this provider: fixed for the presets, from the
+   *  config for the user's Custom endpoint. */
+  private endpoint(): string {
+    return this.name === "custom"
+      ? customChatUrl(this.cfg.customBaseUrl || "")
+      : this.preset.chatUrl;
+  }
+
   private key(keyIndex: number): string {
     const key = this.cfg.keys[this.name]?.[keyIndex];
-    if (!key) throw new Error(`${this.preset.label} API key missing`);
+    if (!key) throw new Error(`${this.label} API key missing`);
     return key;
   }
 
   /** Only Groq has a sensible default to swap a Gemini id for; the pooled providers'
-   *  routes always carry a discovered model id of their own. */
+   *  routes always carry a discovered model id of their own. The Custom provider falls
+   *  back to its saved model when a direct caller (a digest) gives no model. */
   private model(requested: string): string {
+    if (this.name === "custom") {
+      return requested || this.cfg.customModel || this.cfg.model || "";
+    }
     return this.name === "groq" && /^(gemini|gemma)/i.test(requested) ? GROQ_DEFAULT : requested;
   }
 
   /** The origin chat() posts to. */
   origin(): string {
-    return new URL(this.preset.chatUrl).origin;
+    return new URL(this.endpoint()).origin;
   }
 
   /** Where and how the native phone operator should POST for this route. */
   async wire(route: { model: string; keyIndex: number }): Promise<ProviderWire> {
     const model = this.model(route.model);
     return {
-      url: this.preset.chatUrl,
+      url: this.endpoint(),
       headers: { Authorization: `Bearer ${this.key(route.keyIndex)}` },
       model,
       format: "openai",
@@ -144,7 +194,10 @@ export class OpenAICompatProvider implements LLMProvider {
       );
     const keyIndex = opts?.keyIndex ?? 0;
     const key = this.key(keyIndex);
-    const model = this.model(opts?.model ?? this.cfg.model);
+    const model = this.model(
+      opts?.model || (this.name === "custom" ? this.cfg.customModel || this.cfg.model : this.cfg.model),
+    );
+    const url = this.endpoint();
 
     const body = {
       model,
@@ -165,7 +218,7 @@ export class OpenAICompatProvider implements LLMProvider {
       ...chatReasoningEffort(this.preset, model, opts),
     };
 
-    const res = await platformFetch(opts?.timeoutMs)(this.preset.chatUrl, {
+    const res = await platformFetch(opts?.timeoutMs)(url, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",

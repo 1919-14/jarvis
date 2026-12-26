@@ -13,7 +13,8 @@ import { coreCall } from "../core";
 import { platformFetch } from "../tools/httpClient";
 import { modelClassFor } from "../modelPolicy";
 import { recordDiscovered } from "../modelRanker";
-import { splitKeys } from "../resolveConfig";
+import { TOKENROUTER_BASE_URL, splitKeys } from "../resolveConfig";
+import { customModelsUrl } from "./openaiCompat";
 import { getAccessToken, parseServiceAccountJson } from "./vertexAuth";
 
 export interface ModelOpt {
@@ -69,6 +70,8 @@ export async function discoverModels(keys: {
   gemini?: string;
   groq?: string;
   vertexSaJson?: string;
+  customKey?: string;
+  customBaseUrl?: string;
 }): Promise<ModelGroup[]> {
   const groups: ModelGroup[] = [
     {
@@ -82,33 +85,42 @@ export async function discoverModels(keys: {
   // pasted more than one; the first key is the user's primary.
   const [gemini] = splitKeys(keys.gemini);
   const [groqKey] = splitKeys(keys.groq);
+  const [customKey] = splitKeys(keys.customKey);
   const hasGemini = Boolean(gemini);
   const hasGroq = Boolean(groqKey);
   const hasVertex = Boolean((keys.vertexSaJson || "").trim());
+  const hasCustom = Boolean(customKey);
   // Vertex counts too — a Vertex-only user (SA JSON, no Gemini/Groq key) must still
   // get their model list. Returning here before the discovery below left the dropdown
   // empty (fell back to just "Auto").
-  if (!hasGemini && !hasGroq && !hasVertex) {
-    recordDiscovered({ vertex: [], gemini: [], groq: [] }); // every key removed
+  if (!hasGemini && !hasGroq && !hasVertex && !hasCustom) {
+    recordDiscovered({ vertex: [], gemini: [], groq: [], custom: [] }); // every key removed
     return groups;
   }
 
   // null = the listing failed (keep what smart routing had); [] = no key.
   const list = (on: boolean, fetch: () => Promise<ModelOpt[]>) =>
     on ? fetch().catch(() => null) : Promise.resolve([] as ModelOpt[]);
-  const [vtxR, gemR, groqR] = await Promise.all([
+  const [vtxR, gemR, groqR, customR] = await Promise.all([
     list(hasVertex, () => vertexModels(keys.vertexSaJson!)),
     list(hasGemini, () => geminiModels(gemini)),
     list(hasGroq, () => groqModels(groqKey)),
+    list(hasCustom, () => customModels((keys.customBaseUrl || "").trim() || TOKENROUTER_BASE_URL, customKey)),
   ]);
   const ids = (r: ModelOpt[] | null) => r && r.map((o) => o.value);
-  recordDiscovered({ vertex: ids(vtxR), gemini: ids(gemR), groq: ids(groqR) });
-  const [vtx, gem, groq] = [vtxR ?? [], gemR ?? [], groqR ?? []];
+  recordDiscovered({
+    vertex: ids(vtxR),
+    gemini: ids(gemR),
+    groq: ids(groqR),
+    custom: ids(customR),
+  });
+  const [vtx, gem, groq, custom] = [vtxR ?? [], gemR ?? [], groqR ?? [], customR ?? []];
   groups.push(
     ...groupedByProvider([
       ...(vtx.length ? [{ label: "Vertex AI", opts: vtx }] : []),
       ...(gem.length ? [{ label: "Google Gemini", opts: gem }] : []),
       ...(groq.length ? [{ label: "Groq", opts: groq }] : []),
+      ...(custom.length ? [{ label: "Custom (OpenAI-compatible)", opts: custom }] : []),
     ]),
   );
   if (hasGemini) {
@@ -149,6 +161,29 @@ async function groqModels(key: string): Promise<ModelOpt[]> {
   const out = coreCall<ModelOpt[]>("providers.groq_chat_models", await res.json());
   out.sort((a, b) => a.value.localeCompare(b.value));
   return out.length ? out : GROQ_FREE_FALLBACK;
+}
+
+/** Live listing for the user's Custom (OpenAI-compatible) endpoint: every chat model
+ *  it advertises, sorted by id. Any valid id the gateway accepts can also be typed in
+ *  Settings; this only feeds the picker and smart routing. */
+async function customModels(baseUrl: string, key: string): Promise<ModelOpt[]> {
+  const res = await platformFetch()(customModelsUrl(baseUrl), {
+    method: "GET",
+    headers: { Authorization: `Bearer ${key}` },
+  });
+  if (!res.ok) throw new Error(`Custom provider models ${res.status}`);
+  const json = (await res.json()) as { data?: Array<{ id?: unknown }> };
+  const data = Array.isArray(json?.data) ? json.data : [];
+  const seen = new Set<string>();
+  const out: ModelOpt[] = [];
+  for (const item of data) {
+    const id = typeof item?.id === "string" ? item.id.trim() : "";
+    if (!id || seen.has(id) || modelClassFor(id) === "image") continue;
+    seen.add(id);
+    out.push({ value: id, label: id });
+  }
+  out.sort((a, b) => a.value.localeCompare(b.value));
+  return out;
 }
 
 /** "rejected" only when the provider answered and refused the credential; a network

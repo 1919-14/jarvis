@@ -1,6 +1,6 @@
 # Status
 
-Current state of the app: **3.2.0** (Android build 3020004, minSdk 24, targetSdk 36). Last reviewed against the
+Current state of the app: **3.2.1** (Android build 3020100, minSdk 24, targetSdk 36). Last reviewed against the
 code 2026-11-28 (last code commit 2026-11-08); entries dated later were added with their change. History is in git.
 
 - **Live**: run on a real device and confirmed, with the date. Nothing here was re-run for this review, and a later
@@ -9,6 +9,12 @@ code 2026-11-28 (last code commit 2026-11-08); entries dated later were added wi
 - **Open**: known bug, limit or missing check.
 
 Test hardware: Samsung SM-E156B (Android 16, no SIM), a paired Windows PC, a Sony KD-55X8500D (Android TV 8.0).
+
+**Release 3.2.1 (2026-12-26).** A Custom (OpenAI-compatible) provider (TokenRouter by default), the aurora head
+whose mouth moves while JARVIS speaks, a clean off-white chat stage, the refreshed cyan sci-fi theme with
+Lucide-style icons, the redesigned project site and new screenshots. All of it is built and unit/render-tested, with
+a headless-Chrome visual pass of the home, empty-chat hero, Settings and site; **none of it has run on a phone yet**.
+The GitHub release is the `app3.2.1` debug arm64 build. Checks run 2026-12-26 are at the bottom of this file.
 
 **Release 3.2.0 (2026-12-19).** Everything since 3.1.0; 3.2.0-rc.1 to rc.3 were test builds and never published. What
 ran on the phone is the 2026-12-17 run below (rc.3) plus the fixes marked "device" under it; the rest, the 12-18 and
@@ -871,7 +877,17 @@ Device checks in [TESTS-NEEDED.md](TESTS-NEEDED.md).
 - The orb is a WebGL shader (11-30, emulator: setup screen and bar render; status reactions unchecked): a lit glass sphere with energy veins moving inside, faster and brighter while
   listening or thinking, pulsing while speaking; the CSS ball is its fallback. Both WebGL views make a fresh canvas
   per mount and free it on unmount (`hud/gl.js`), so the orb remounting on the bar can't push the background's
-  context out (Chrome keeps ~16).
+  context out (Chrome keeps ~16). **Replaced in 3.2.1:** the orb is now the CSS/SVG aurora head below; `Orb.jsx`
+  no longer imports `hud/gl.js`.
+- Aurora head, off-white chat stage, theme and icons (12-26, tests plus headless-Chrome screenshots only): the orb
+  is a floating aurora-lit head (cyan/violet/soft-blue sphere, white vector face with brows, dot eyes, L-shaped nose
+  and a mouth that opens while `status === "speaking"`), CSS/SVG only and `transform`/`opacity` motion; it is the
+  phone home's hero (`.ph-head`), the composer talk button, the desktop home centre, setup's first screen, the
+  name/thinking dot and the empty-chat hero. The phone home no longer mounts the `Depth` WebGL sphere on mobile;
+  desktop keeps it. Chat sits on an off-white `.sp--chat` stage; the dark tokens were refreshed. Emoji/glyph icons
+  in activity rows, action cards, overlays, weather, Blip's note and the approval paperclip became `Icon.jsx`
+  (Lucide-style 24-grid strokes). Unchecked on a phone: real TTS speaking sync, small-screen layout at 320×640
+  (320×640 scrolls the home column), WebView frame cost of the CSS orb and the off-white stage over dark cards.
 - Live tool-call rows in chat and saved tool history (11-08).
 - Agenda add/edit form, Customize move/reset, weather-card icon fix.
 - Boot screen (12-10, browser and tests only): `index.html` draws the boot ring before the bundle loads, then
@@ -913,6 +929,15 @@ Device checks in [TESTS-NEEDED.md](TESTS-NEEDED.md).
 - STOP no longer stays latched; Research, Files and Content answers are no longer discarded (10-24).
 
 **Built**
+- Custom (OpenAI-compatible) provider (12-26, unit tests only): TokenRouter (`https://api.tokenrouter.com/v1`) as the
+  default base URL or any gateway, with base URL + model id in Settings ▸ Intelligence and the key in the Keystore
+  (`customKey`). `providers.custom_chat_url` / `custom_models_url` in the Rust core normalise the URL (origin, `/v1`
+  or full `…/chat/completions`; rejects non-http(s), userinfo, query, fragment). The preset shares the
+  OpenAI-compatible wire (`OPENAI_COMPAT.custom`), is not a pooled tail fallback (`EXTRA_PROVIDERS` unchanged), is
+  in `SCOPE_PROVIDERS`/the route ladder's built-in picks, discovers models through `<base>/models`, and is left out
+  of `ModelPlan.kt`'s closed-app routes. TokenRouter's `/models` (401 without a key) and `/chat/completions` were
+  only reached with curl, not through the app; the key path, discovery, routing and a real reply on a Custom route
+  have not run on a phone.
 - Vertex AI routes (no credential on the test phone in the latest runs). Provider-scoped Auto.
 - Smaller per-turn tool palette with `load_tools` (watch for "I can't" instead of loading).
 - Tavily search backup. Gemma thought-part filtering. Imported English skills ([USER_SKILLS.md](USER_SKILLS.md)).
@@ -1347,6 +1372,13 @@ reboot recovery, data retention, Android 7/8) is pending.
   Ecosystem Health and the foundation preview are built, not device-verified.
 
 Security findings and fix status: [SECURITY.md](SECURITY.md).
+
+**Checks, run 2026-12-26** (release 3.2.1: Custom provider, aurora head, theme/icons, site): `npm test` 1995
+passed, 16 skipped (174 files passed, 1 skipped); typecheck, lint and web build clean; contracts 10 + 15 + 27
+fixtures and `build-android-update` 5 tests passed. Rust core: `cargo test` 575 passed; `cargo fmt --check` and
+clippy (`--all-targets` and `--target wasm32-unknown-unknown`) clean. Headless-Chrome visual pass only (home at
+390/360/412/320, empty-chat hero, Settings, site at 1440/1024/768/390/320) with a mocked Tauri bridge. Kotlin
+not rebuilt and no phone/emulator run; device checks are in [TESTS-NEEDED.md](TESTS-NEEDED.md).
 
 ## How to verify
 

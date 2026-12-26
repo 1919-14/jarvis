@@ -16,6 +16,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { collectDecisions } from "../brain/decisions";
 import { androidPlatform, decisionList } from "../brain/platform";
+import Icon from "../components/Icon";
 import { Widget } from "./widgets";
 
 const REFRESH_MS = 15_000;
@@ -26,7 +27,14 @@ const APPROVE = { message: "Send", call: "Call" };
 function lines(d) {
   const p = d.payload || {};
   if (d.kind === "question") return [d.title, d.body].filter(Boolean);
-  const file = typeof p.fileName === "string" && p.fileName ? `📎 ${p.fileName}` : "";
+  const file =
+    typeof p.fileName === "string" && p.fileName ? (
+      <>
+        <Icon name="paperclip" size={13} /> {p.fileName}
+      </>
+    ) : (
+      ""
+    );
   return [d.title, d.body, file].filter(Boolean);
 }
 

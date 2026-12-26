@@ -14,6 +14,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useWebSocket } from "../hooks/useWebSocket";
 import { stepIcon } from "../hooks/agentActivity";
+import Icon from "./Icon";
 import "./control-overlay.css";
 
 const W = 580,
@@ -235,7 +236,7 @@ export default function ControlOverlay() {
           {planLine && (
             <div className="co-plan">
               <span className="co-plan-ico" aria-hidden="true">
-                🧭
+                <Icon name="compass" size={13} />
               </span>
               <span className="co-plan-txt" title={planLine}>
                 {planLine}
@@ -252,7 +253,9 @@ export default function ControlOverlay() {
             <div className="co-steps" ref={stepsRef} aria-live="polite">
               {stepRows.length === 0 && (
                 <div className="co-step co-step--muted">
-                  <span className="co-step-ico">⏳</span>
+                  <span className="co-step-ico">
+                    <Icon name="hourglass" size={11} />
+                  </span>
                   <span className="co-step-txt">
                     {paused ? "Paused — holding." : "Watching the screen…"}
                   </span>
@@ -260,13 +263,17 @@ export default function ControlOverlay() {
               )}
               {stepRows.map((it, i) => (
                 <div key={i} className={`co-step${it.ok === false ? " co-step--fail" : ""}`}>
-                  <span className="co-step-ico">{stepIcon(it)}</span>
+                  <span className="co-step-ico">
+                    <Icon name={stepIcon(it)} size={11} />
+                  </span>
                   <span className="co-step-txt">{it.line}</span>
                 </div>
               ))}
               {running && !paused && (
                 <div className="co-step co-step--live">
-                  <span className="co-step-ico">⏳</span>
+                  <span className="co-step-ico">
+                    <Icon name="hourglass" size={11} />
+                  </span>
                   <span className="co-step-txt">
                     {status === "thinking" ? "Thinking…" : "Working…"}
                   </span>

@@ -45,9 +45,9 @@ Python backend: the porting blueprint, never edited, imported or shipped.
 | Area | Files | Notes |
 |---|---|---|
 | Turn loop | `index.ts` (+ `requests/`), `loop.ts` (+ `turn/`), `ask.ts`, `orchestration.ts`, `completion.ts` | Observe→act orchestration (§3) |
-| Config | `config.ts`, `resolveConfig.ts`, `configSecrets.ts` | Preferred provider/model; secrets live in the Keystore (§5) |
+| Config | `config.ts`, `resolveConfig.ts`, `configSecrets.ts` | Preferred provider/model; secrets live in the Keystore (§5); the Custom provider's base URL and model are non-secret config |
 | Route ladder | `routes.ts`, `quota.ts`, `modelPolicy.ts`, `modelCatalog.ts`, `modelRanker.ts`, `modelRemap.ts` | What is actually tried, in what order (§2) |
-| Providers | `providers/` | Gemini/Vertex, OpenAI-compatible (Groq and pooled), model discovery |
+| Providers | `providers/` | Gemini/Vertex, OpenAI-compatible (Groq, pooled, and the user's Custom endpoint), model discovery |
 | Tools | `tools/{registry,dispatch,validation,operations,availability,http}.ts` | One advertisement point, one execution point (§3) |
 | Recovery and activity | `workflow.ts`, `recovery.ts`, `toolActivity.ts`, `chatActivityStore.ts`, `toolMetrics.ts` | Journal, saved-task continuation, chat tool rows (§3) |
 | Phone operator | `operator/controller.ts` → Kotlin `OperatorCore.kt` / `NativeOperator.kt` | The loop is native (§4) |
@@ -265,6 +265,35 @@ place. Groq limits are per organization, so extra Groq keys from one account add
 content. Both ladders turn a reply with no text and no tool calls into a retryable 502;
 in chat, a Gemini one whose finish reason names the problem is a 400 instead (Gemini request
 details above).
+
+### The user's own OpenAI-compatible provider (`custom`)
+
+Settings ▸ Intelligence ▸ **Custom provider** points JARVIS at TokenRouter (the default base
+URL, `TOKENROUTER_BASE_URL = "https://api.tokenrouter.com/v1"` in `resolveConfig.ts`) or any
+gateway that speaks `/chat/completions`. `customBaseUrl` and `customModel` are ordinary
+non-secret config (`BrainConfig`); the key is `customKey` in the Keystore
+(`SecureSecretStore.ALLOWED_NAMES`) and `configSecrets.ts` (`custom_api_key`).
+
+- **URLs are built in the Rust core.** `providers.custom_chat_url` and
+  `providers.custom_models_url` (`core/src/providers/openai.rs`) accept a bare origin, a
+  `/v1` base or a full `…/chat/completions` URL and reject anything that isn't http(s) or
+  that carries userinfo, a query, a fragment or whitespace — the key is sent to that host.
+  `openaiCompat.ts` exposes them as `customChatUrl()` / `customModelsUrl()`.
+- **Same wire, its own preset.** `OPENAI_COMPAT.custom` has empty fixed URLs;
+  `OpenAICompatProvider` reads the endpoint from `cfg.customBaseUrl` per call and falls
+  back to `cfg.customModel` then `cfg.model` when the caller gives no model id. It is **not**
+  in `EXTRA_PROVIDERS`, so it is never a pooled tail fallback and `catalog.ts` stays
+  pooled-only. `discoverModels()` fetches `<base>/models` with its own key and records ids
+  under `custom` through `recordDiscovered()`; `reachableModels()` keeps a typed
+  `customModel` even before a listing returns.
+- **Routing.** Rust `tier.rs` includes `custom` in `SCOPE_PROVIDERS`; `routePlan` passes
+  `customModel` into `ladder.rs`, where the built-in `custom` model comes from `custom_model`
+  (or `model` when it isn't `auto`) and is exempt from image-id substitution because the
+  gateway's ids are the user's. `configReady()` is true with any route-capable key (pooled
+  or Custom), not only the active tier's.
+- **Never in the native background plan.** `secretFor("custom")` is `null`
+  (`operator/modelPlan.ts`): the base URL is user config, not a host `ModelPlan.kt` can
+  allowlist, so closed-app calls (briefings, digests, background turns) skip Custom routes.
 
 **Mistral takes only nine-character call ids** (`^[a-zA-Z0-9]{9}$`), and a request carries
 other routes' ids (`gemini-3`, Groq's `call_…`, a replayed `h1_0`). Its preset
@@ -1083,7 +1112,7 @@ Sensitivity (Settings → Voice, 0–100, saved natively by
 | `JarvisAccessibilityService.kt` | Node tree, taps, typing, scrolls (ok only if the screen moved), gestures, back/home, screenshot, STOP overlay |
 | `WakeWordManager.kt` / `WakeWordService.kt` / `WakePreRoll.kt` / `WakeSensitivity.kt` | On-device "Hey Jarvis" |
 | `GestureCameraService.kt` / `GestureRecognition.kt` | Camera gesture sessions |
-| `SecureSecretStore.kt` | Provider keys encrypted by a non-exportable Keystore key; only ciphertext is stored, never in WebView storage |
+| `SecureSecretStore.kt` | Provider keys encrypted by a non-exportable Keystore key; only ciphertext is stored, never in WebView storage. `ALLOWED_NAMES` lists each config secret (`geminiKey`, `groqKey`, `customKey`, the pooled keys, `vertexSaJson`, …) |
 | `DeviceIdentityManager.kt` | Non-exportable EC key that authenticates the phone to the PC |
 | `AutonomyTaskStore.kt` | Room task journal: goals, receipts, screenshots, results |
 | `AutonomySupervisorService.kt` / `ActiveTaskRegistry.kt` / `NavigationWaitGate.kt` | Task lifecycle; which task may act; an accepted navigation is not a verified one (STOP wins). A dead WebView leaves the task *suspended*, never auto-repeated |
@@ -1101,7 +1130,7 @@ Sensitivity (Settings → Voice, 0–100, saved natively by
 | `EventLog.kt` | One native event log (MASTERPLAN F3): Room table `life_events` in its own `jarvis_log.db`. Behind Settings ▸ Devices ▸ What did I miss (off by default; off deletes it), the notification listener appends each message bound to app package plus chat, capped at 3,000 and kept 7 days; JARVIS's own sends and calls are appended as receipts. Read by `what_did_i_miss` through `event_log_query` (optional `sources`); `event_log_config` takes a `source` switch: notifications, calls (call-category notifications), calendar (read from `CalendarContract.Instances` at query time), arrivals (`ArrivalWatcher`) and screen ("This", `AssistInbox`). `event_log_forget` (tool `forget_from_log`) deletes matching rows and keeps a tombstone in `forgets` (migration 2→3) that drops re-arrivals. Rules in `EventLogPolicy.kt`, JVM-tested |
 | `Decisions.kt` | The native decision object (MASTERPLAN F4, §3 One-step phone actions): `decisions` table in `jarvis_log.db` (migration 1→2), the Send / Cancel notification, the "Which Priya?" question with a button per person, `DecisionActivity` (unlock first), and `decision_open` / `decision_answer` / `decision_status` / `decision_take` / `decision_list` / `decision_edit` (`decision_list` is the home screen's Waiting card: open message, call and question rows, never device acts, which only their own turn can carry out, nor a task's step, which is pressed in the app behind JARVIS; Edit: an open message's words, compare-and-set; also a reply box on the notification, `DecisionEditReceiver`). The phone operator asks through it too: `{"do":"ask"}` becomes a question notification and an R2 step without consent a `step` decision ("Allow"), each waited on up to 2 minutes by `Decisions.askForTask` / `approveForTask`. Rules in `DecisionCore`, JVM-tested |
 | `OvernightDigest.kt` | The nightly memory digest while charging: one WorkManager job in the 02:00–06:00 window (charging, online) makes the call JS prepared through `ModelPlan.complete` and keeps the reply for `digest_take`. The job (prompt, window) is kept encrypted under its own Keystore key, so it survives a restart, and deleted when the night is over (§7) |
-| `ModelPlan.kt` | Native model calls (MASTERPLAN F1). `model_plan_sync` stores JS's keyless route plan (`operator/modelPlan.ts`: URL, headers with `{key}`, secret name, key fingerprint, quota `readyAt`) and answers how many routes have a key now plus the benches since. `ModelPlan.complete` puts each key in from `SecureSecretStore` at call time and runs the ladder (`NativeOperator.complete`). A key only goes to its provider's hosts, in its one auth header. `NativeQuota` keeps benches in preferences across calls and restarts and queues them for JS. Pure parts JVM-tested |
+| `ModelPlan.kt` | Native model calls (MASTERPLAN F1). `model_plan_sync` stores JS's keyless route plan (`operator/modelPlan.ts`: URL, headers with `{key}`, secret name, key fingerprint, quota `readyAt`) and answers how many routes have a key now plus the benches since. `ModelPlan.complete` puts each key in from `SecureSecretStore` at call time and runs the ladder (`NativeOperator.complete`). A key only goes to its provider's hosts, in its one auth header; a `custom` route is left out by `secretFor()` because its host is user config, not a fixed allowlist. `NativeQuota` keeps benches in preferences across calls and restarts and queues them for JS. Pure parts JVM-tested |
 | `RoutineBrief.kt` | A timed routine's read-only briefing (F1's first win): after `RoutineAlarms` posts the notice, a WorkManager job (online) reads today's weather (Open-Meteo, the place JS synced) and the rest of today's calendar, makes one `ModelPlan.complete` call and fills the notice in, silently, hidden on the lock screen; plain facts if no model answers. Skipped if the notice was tapped or is over 45 minutes old. Runs no tool |
 | `PlanRunner.kt` / `PlanCore.kt` | The native plan runner (MASTERPLAN F2). A timed routine switched to "Run with JARVIS closed" whose words compile (core `schedule::plan`, `schedule.routine_plan`) carries a typed plan in its alarm entry. At the time, a WorkManager job has the core's `schedule.check_plan` read it over JNI (`PlanCore.check`, `RustCore.kt`). It begins one task per routine per day in the task store (plan in `typedPlanJson`, idempotency key = task id), runs device and volume steps through `DirectActions.quiet*` (no settings screens), checkpoints each step with a typed code, and finishes `succeeded` with a deterministic receipt or `failed`. A call step resolves the contact and opens a `Decisions.kt` decision; the task waits in `policy_check` until `Decisions` reports the answer (`PlanRunner.onDecision`; expiry is checked by `PlanExpireWorker`). Late by over 30 minutes, refused by the reader, or no answer from it: the usual tap-to-run notice. Runs are handed to JS once with `plan_take`, which marks the routine run for the day. `PlanCore` is pure and JVM-tested |
 | `BackgroundTurn.kt` / `BackgroundCore.kt` | The background brain (MASTERPLAN idea 1): a turn answered with JARVIS closed. `WhatsAppInbox` and `TelegramBot` hand it a command once the WebView has slept over 6 s and "Answer with JARVIS closed" is on (`background_config`); `RoutineAlarms` hands it a timed routine whose words need the model (`turn` in the alarm entry, core `Routine::background_turn`). The core decides everything over JNI (`background.claim` / `direct` / `prompt` / `read` / `check` / `reply`); Kotlin makes the one `ModelPlan.complete` call, runs the checked steps (device, volume, timer, alarm, reminder, time, day, weather, answer; a routine may end in one phone task behind an unlocked "Do it" notification that starts `NativeOperator`), journals a `bg-…` task with step kinds only, sends the core's reply, and keeps a record for JS (`background_take`, applied by `useBackgroundTurns`). No core, late or refused: the old tap-to-run notice. `BackgroundCore` is pure and JVM-tested |
@@ -1657,6 +1686,39 @@ matching skills and 18,000 characters enter a local main-chat prompt as quoted, 
 reference text that never executes. PC, WhatsApp and consultation turns get none. See
 [USER_SKILLS.md](USER_SKILLS.md). Home CSS layers focus, touch, reduced-motion and overflow
 fixes over Customize's accent and corner variables.
+
+### Aurora head, chat stage and theme
+
+**The aurora head** (`hud/Orb.jsx` + `hud/orb.css`) is JARVIS's presence: the talk button on
+the phone bar, the centre of the desktop home, setup's first screen, the name/thinking dot
+(`variant="dot"`) and the empty-chat hero (`HudPanels.jsx`). It is a minimal floating head —
+a diffused sphere of flowing cyan / violet / soft-blue aurora light with foggy edges and a
+clean white vector face (high curved brows, dot eyes, an L-shaped nose, a calm mouth). **It
+is CSS and SVG, not WebGL** (`hud/gl.js` no longer drives the orb); sphere, halo, ripples,
+arc and face are spans plus one inline SVG. The mouth opens and closes while
+`status === "speaking"` (TTS reading a reply), listening plays ripples and thinking shows a
+thin arc. Motion is `transform` and `opacity` only (Android WebView), and
+`prefers-reduced-motion` turns it off. Without `onClick` it is a non-interactive figure
+(`decorative` makes it `aria-hidden`), so the same component can sit in the chat hero. On the
+phone the home no longer mounts `Depth` (`HudApp.jsx` gates the `background === "3d"` WebGL
+canvas on `!IS_MOBILE`); desktop still does. `phone-home.css` gives the home head its own
+size (`.ph-head .orb`) and dims the rest of the screen while listening.
+
+**The chat stage** (`.sp--chat` in `hud/chat.css`) re-points the sheet tokens to a clean
+off-white page (`#f7f6f2`), white wells and fields, dark ink and a teal accent (`#0b7a94`),
+keeping dark code blocks; user bubbles are deep slate (`#141b26`). The global dark tokens
+were refreshed to a sci-fi palette in `index.css` (`--bg-base #070b12`, `--bg-surface
+#0e141d`, `--bg-elevated #141c28`, `--accent #22d3ee`, `--accent-soft #67e8f9`, `--text-pri
+#eef2f6`, `--accent-amber #f5b955`), mirrored in `hud.css` and `home.css`'s `--h-*` tokens.
+Appearance presets keep their own accents.
+
+**Icons.** `components/Icon.jsx` is the single Lucide-style 24-grid stroke set. Tool and
+phone-activity rows, action cards (`ResponseRenderer.jsx`), browser/control overlays, waiting
+and error widgets, weather on the home cards, Blip's note effect and the paperclip on the
+phone approval quote render `Icon` (or the equivalent inline SVG) instead of emoji or glyphs.
+`stepIcon()` (`hooks/agentActivity.js`) returns an icon *name*, not a glyph; callers render
+`<Icon name={stepIcon(...)} />`. Emoji that are part of message text (PC/WhatsApp/Telegram
+prefixes, file bubbles) stay text.
 
 ### Check my setup
 

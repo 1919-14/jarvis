@@ -94,6 +94,9 @@ describe("model plan", () => {
     expect(secretFor("groq")?.secret).toBe("groqKey");
     expect(secretFor("nvidia")?.secret).toBe("nvidiaKey");
     expect(secretFor("tavily")).toBeNull();
+    // The Custom provider's base URL and model are user config, not a fixed host
+    // ModelPlan.kt can whitelist: the phone's background operator never gets it.
+    expect(secretFor("custom")).toBeNull();
   });
 
   it("fingerprints like ModelPlan.kt: first 16 hex of SHA-256", async () => {
@@ -137,6 +140,18 @@ describe("model plan", () => {
       maxTokensField: "max_completion_tokens",
       readyAt: 31_000,
     });
+  });
+
+  it("leaves the Custom provider out of the native plan", async () => {
+    env.routes = [
+      { provider: "custom", model: "vendor/model", keyIndex: 0 },
+      { provider: "groq", model: "q", keyIndex: 0 },
+    ];
+    const plan = await buildModelPlan(
+      cfg({ keys: { groq: ["gsk-1"], custom: ["ck-1"] } as BrainConfig["keys"] }),
+    );
+    expect(plan.map((r) => r.provider)).toEqual(["groq"]);
+    expect(JSON.stringify(plan)).not.toContain("ck-1");
   });
 
   it("leaves Google out under a service account: its token is minted in the app", async () => {

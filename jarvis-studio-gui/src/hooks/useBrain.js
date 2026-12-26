@@ -353,6 +353,9 @@ export function useBrain() {
       has_openrouter_key: Boolean(stored.openrouterKey),
       has_mistral_key: Boolean(stored.mistralKey),
       has_nvidia_key: Boolean(stored.nvidiaKey),
+      has_custom_key: Boolean(stored.customKey),
+      custom_base_url: stored.customBaseUrl || "",
+      custom_model: stored.customModel || "",
       has_tavily_key: Boolean(stored.tavilyKey),
       has_keenable_key: Boolean(stored.keenableKey),
       storage_dir: "device",
@@ -371,7 +374,7 @@ export function useBrain() {
       provider: cfg.tier,
       model: cfg.model,
       available_models: availableModels,
-      reachable_models: reachableModels(routing.models),
+      reachable_models: reachableModels(routing.models, stored.customModel),
       routing,
       manual_location: stored.pinnedLocation
         ? { label: stored.pinnedLocation, lat: null, lon: null }

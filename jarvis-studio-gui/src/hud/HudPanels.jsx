@@ -17,6 +17,7 @@ import MissionsWidget from "./MissionsWidget";
 import LaterRemindersWidget from "./LaterRemindersWidget";
 import { LearnFromTasks } from "./LearnFromTasks";
 import { PlaybookDetails, RecordDemonstration } from "./TeachByShowing";
+import Orb from "./Orb";
 
 /* ───────── Skills — quick tools, with their results shown in place ───────── */
 export function SkillsOverlay({
@@ -1160,7 +1161,7 @@ const ChatMessage = memo(function ChatMessage({
       <span className="sp-sr">{user ? "You:" : "JARVIS:"}</span>
       {!user && pos === "start" && (
         <div className="cv-who" aria-hidden="true">
-          <span className="cv-orb" />
+          <Orb variant="dot" status={m.streaming ? "working" : "idle"} />
           JARVIS
         </div>
       )}
@@ -1671,8 +1672,8 @@ export function ChatOverlay({
           <div className="cv-empty">
             {messages.length === 0 && (
               <>
-                <span className="cv-hero" aria-hidden="true">
-                  <span className="cv-orb cv-orb--hero" />
+                <span className="cv-hero">
+                  <Orb status={status} decorative />
                 </span>
                 <p className="cv-empty-title">Standing by, sir.</p>
               </>
@@ -1698,7 +1699,7 @@ export function ChatOverlay({
           >
             <span className="sp-sr">JARVIS is thinking</span>
             <div className="cv-typing" aria-hidden="true">
-              <span className="cv-orb cv-orb--live" />
+              <Orb variant="dot" status="thinking" />
               <span className="cv-typing-label">Thinking</span>
               <span className="cv-dots">
                 <i />

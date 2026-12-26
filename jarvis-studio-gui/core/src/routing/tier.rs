@@ -11,13 +11,14 @@ use crate::policy::{model_class_for, ModelClass};
 use serde::{Deserialize, Serialize};
 
 /// Every provider the user can pick in Settings ▸ Models, besides "auto".
-const SCOPE_PROVIDERS: [&str; 6] = [
+const SCOPE_PROVIDERS: [&str; 7] = [
     "vertex",
     "gemini",
     "groq",
     "openrouter",
     "nvidia",
     "mistral",
+    "custom",
 ];
 
 /// Which credentials the user has stored (each `Boolean(...)` in the facade).
@@ -30,6 +31,7 @@ pub struct Credentials {
     pub openrouter: bool,
     pub nvidia: bool,
     pub mistral: bool,
+    pub custom: bool,
 }
 
 impl Credentials {
@@ -41,6 +43,7 @@ impl Credentials {
             "openrouter" => self.openrouter,
             "nvidia" => self.nvidia,
             "mistral" => self.mistral,
+            "custom" => self.custom,
             _ => false,
         }
     }
@@ -255,6 +258,7 @@ mod tests {
         openrouter: false,
         nvidia: false,
         mistral: false,
+        custom: false,
     };
 
     #[test]
@@ -305,6 +309,37 @@ mod tests {
             )
         );
         assert_eq!(pick("AUTO", "openrouter", pooled).1, "");
+    }
+
+    #[test]
+    fn a_custom_provider_scope_keeps_the_typed_model() {
+        let custom = Credentials {
+            custom: true,
+            ..GEMINI
+        };
+        assert_eq!(
+            pick("openai/gpt-4o-mini", "custom", custom),
+            (
+                "gemini",
+                "openai/gpt-4o-mini".into(),
+                false,
+                "custom".into()
+            )
+        );
+        // Without a saved key the scope falls back to auto.
+        assert_eq!(
+            pick("openai/gpt-4o-mini", "custom", GEMINI),
+            ("gemini", "g-default".into(), false, "gemini".into())
+        );
+        // A Groq key keeps Groq as the keyed tier; routing still stays on custom.
+        let both = Credentials {
+            groq: true,
+            ..custom
+        };
+        assert_eq!(
+            pick("auto", "custom", both),
+            ("groq", "".into(), true, "custom".into())
+        );
     }
 
     #[test]

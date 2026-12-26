@@ -521,9 +521,12 @@
 }
 
 .bp-step-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
   width: 18px;
-  text-align: center;
+  height: 16px;
   opacity: 0.9;
 }
 

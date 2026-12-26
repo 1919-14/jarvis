@@ -183,14 +183,21 @@ export function savePcConfig(cfg) {
 // smart routing's ranking, which holds exactly what each keyed provider's own model
 // listing returned (non-chat models already dropped) and forgets a provider when its
 // key goes. Pooled models that 404'd with this key are left out.
-const PICKER_ORDER = ["gemini", "vertex", "groq", "openrouter", "nvidia", "mistral"];
-export function reachableModels(ranked = []) {
-  return PICKER_ORDER.map((provider) => ({
+const PICKER_ORDER = ["gemini", "vertex", "groq", "openrouter", "nvidia", "mistral", "custom"];
+export function reachableModels(ranked = [], customModel = "") {
+  const groups = PICKER_ORDER.map((provider) => ({
     provider,
     models: ranked
       .filter((m) => m.provider === provider && !isModelDead(provider, m.model))
       .map((m) => m.model),
-  })).filter((g) => g.models.length > 0);
+  }));
+  // A Custom model the user typed is reachable even before (or without) a live
+  // /models listing, so Settings never warns about the model they saved.
+  const custom = groups.find((g) => g.provider === "custom");
+  if (custom && customModel && !custom.models.includes(customModel)) {
+    custom.models = [customModel, ...custom.models];
+  }
+  return groups.filter((g) => g.models.length > 0);
 }
 
 // Stored keys → BrainConfig (tier follows provider_mode + selected model).

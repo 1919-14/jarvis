@@ -1,0 +1,376 @@
+/* orb.css — JARVIS's aurora character (Orb.jsx): a minimal floating head, a diffused
+   sphere of flowing cyan / violet / soft-blue aurora light with a foggy edge, and a
+   clean glowing white vector face. The mouth moves only while JARVIS speaks (status
+   "speaking", i.e. TTS is reading a reply); listening ripples and the thinking arc
+   are CSS too. Motion rule for the Android WebView: transform and opacity only. */
+
+.orb {
+  --orb: clamp(124px, 21vh, 220px);
+  --orb-cyan: #67e8f9;
+  --orb-blue: #60a5fa;
+  --orb-violet: #a78bfa;
+  position: relative;
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: var(--orb);
+  height: var(--orb);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  outline: none;
+  vertical-align: middle;
+  -webkit-tap-highlight-color: transparent;
+}
+button.orb:active .orb-sphere {
+  transform: scale(0.95);
+}
+.orb:focus-visible {
+  outline: 2px solid var(--accent, var(--ac, #0e7c99));
+  outline-offset: 4px;
+}
+.orb > * {
+  pointer-events: none;
+}
+
+/* Soft fog of light around the sphere. */
+.orb-halo {
+  position: absolute;
+  inset: -42%;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 46% 44%,
+    rgba(103, 232, 249, 0.5) 0%,
+    rgba(139, 124, 246, 0.34) 34%,
+    rgba(96, 165, 250, 0.18) 54%,
+    transparent 72%
+  );
+  filter: blur(calc(var(--orb) * 0.07));
+  opacity: 0.8;
+  animation: orb-breathe 6s ease-in-out infinite;
+}
+
+/* The sphere: a soft-edged (foggy) ball holding the flowing aurora layers. */
+.orb-sphere {
+  position: absolute;
+  inset: 5%;
+  z-index: 1;
+  border-radius: 50%;
+  overflow: hidden;
+  isolation: isolate;
+  background: radial-gradient(
+    circle at 36% 30%,
+    #ecfdff 0%,
+    #9ce9ff 16%,
+    #5bb8ff 36%,
+    #7d7bf2 58%,
+    #9b6ff0 76%,
+    rgba(44, 38, 116, 0.96) 100%
+  );
+  box-shadow:
+    inset 0 0 calc(var(--orb) * 0.14) rgba(255, 255, 255, 0.32),
+    inset 0 calc(var(--orb) * -0.1) calc(var(--orb) * 0.2) rgba(30, 27, 90, 0.42);
+  /* Diffused, foggy edge: the sphere melts into the stage instead of drawing a rim. */
+  filter: blur(calc(var(--orb) * 0.012));
+  -webkit-mask-image: radial-gradient(circle at 50% 50%, #000 50%, rgba(0, 0, 0, 0.92) 62%, transparent 72%);
+  mask-image: radial-gradient(circle at 50% 50%, #000 50%, rgba(0, 0, 0, 0.92) 62%, transparent 72%);
+  transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.orb-aurora {
+  position: absolute;
+  border-radius: 50%;
+  mix-blend-mode: screen;
+  filter: blur(calc(var(--orb) * 0.07));
+  will-change: transform;
+}
+.orb-aurora--a {
+  width: 86%;
+  height: 86%;
+  left: -6%;
+  top: -12%;
+  background: radial-gradient(circle at 42% 42%, var(--orb-cyan) 0%, rgba(103, 232, 249, 0.4) 38%, transparent 68%);
+  animation: orb-drift-a 9s ease-in-out infinite alternate;
+}
+.orb-aurora--b {
+  width: 82%;
+  height: 82%;
+  right: -10%;
+  bottom: -8%;
+  background: radial-gradient(circle at 56% 50%, var(--orb-violet) 0%, rgba(167, 139, 250, 0.42) 40%, transparent 68%);
+  animation: orb-drift-b 11s ease-in-out infinite alternate;
+}
+.orb-aurora--c {
+  width: 72%;
+  height: 72%;
+  left: 16%;
+  bottom: -12%;
+  background: radial-gradient(circle at 50% 50%, var(--orb-blue) 0%, rgba(96, 165, 250, 0.45) 40%, transparent 70%);
+  animation: orb-drift-c 13s ease-in-out infinite alternate;
+}
+/* Slow ribbons of light circling inside the sphere. */
+.orb-ribbon {
+  position: absolute;
+  inset: -30%;
+  border-radius: 50%;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0 8%,
+    rgba(103, 232, 249, 0.72) 18%,
+    transparent 32% 44%,
+    rgba(196, 181, 253, 0.68) 56%,
+    transparent 70% 80%,
+    rgba(96, 165, 250, 0.66) 92%,
+    transparent 100%
+  );
+  filter: blur(calc(var(--orb) * 0.055));
+  mix-blend-mode: screen;
+  opacity: 0.85;
+  animation: orb-spin 16s linear infinite;
+  will-change: transform;
+}
+/* Low mist pooled at the bottom of the sphere and a soft sheen on top. */
+.orb-fog {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 70% 76%, rgba(49, 46, 129, 0.5) 0%, transparent 52%),
+    radial-gradient(circle at 26% 82%, rgba(56, 189, 248, 0.34) 0%, transparent 48%),
+    radial-gradient(circle at 50% 42%, transparent 48%, rgba(255, 255, 255, 0.2) 100%);
+}
+.orb-glass {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 31% 22%, rgba(255, 255, 255, 0.85) 0%, rgba(255, 255, 255, 0.28) 9%, transparent 28%);
+}
+
+/* The face: clean glowing geometric white vector lines. */
+.orb-face {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter:
+    drop-shadow(0 0 1.5px rgba(255, 255, 255, 0.95))
+    drop-shadow(0 0 5px rgba(147, 197, 253, 0.55));
+}
+.orb-face path,
+.orb-face circle {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.orb-face .orb-eye {
+  fill: #fff;
+  stroke: none;
+}
+.orb-mouth-open {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  transform: scale(0.85, 0.22);
+}
+.orb-mouth-rest {
+  transition: opacity 0.12s linear;
+}
+
+/* ---------- states ---------- */
+.orb--listening .orb-halo {
+  opacity: 1;
+  animation-duration: 2.2s;
+}
+.orb--listening .orb-sphere {
+  transform: scale(1.04);
+}
+.orb--listening .orb-ribbon {
+  animation-duration: 7s;
+}
+.orb-ripple {
+  position: absolute;
+  inset: 2%;
+  z-index: 0;
+  border-radius: 50%;
+  border: 1.5px solid rgba(103, 232, 249, 0.8);
+  opacity: 0;
+  pointer-events: none;
+}
+.orb--listening .orb-ripple {
+  animation: orb-ripple 1.8s ease-out infinite;
+}
+.orb--listening .orb-ripple--2 {
+  animation-delay: 0.9s;
+}
+
+/* Thinking / working: a thin arc turns around the sphere and the ribbons quicken. */
+.orb-arc {
+  position: absolute;
+  inset: -7%;
+  z-index: 3;
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+  background: conic-gradient(from 0deg, transparent 0 58%, #bae6fd 84%, rgba(167, 139, 250, 0.9) 94%, transparent 100%);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
+  transition: opacity 0.3s;
+}
+.orb--thinking .orb-arc,
+.orb--working .orb-arc {
+  opacity: 1;
+  animation: orb-spin 1.4s linear infinite;
+}
+.orb--thinking .orb-ribbon {
+  animation-duration: 6s;
+}
+.orb--working .orb-ribbon {
+  animation-duration: 9s;
+}
+
+/* Speaking: the mouth opens and closes in syllable-like bursts, the sphere breathes. */
+.orb--speaking .orb-mouth-rest {
+  opacity: 0;
+}
+.orb--speaking .orb-mouth-open {
+  opacity: 1;
+  animation: orb-talk 0.62s ease-in-out infinite alternate;
+}
+.orb--speaking .orb-sphere {
+  animation: orb-speak-pulse 0.62s ease-in-out infinite alternate;
+}
+.orb--speaking .orb-halo {
+  animation-duration: 1.2s;
+}
+.orb--speaking .orb-ribbon {
+  animation-duration: 8s;
+}
+
+@keyframes orb-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+@keyframes orb-breathe {
+  0%,
+  100% {
+    opacity: 0.62;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scale(1.05);
+  }
+}
+@keyframes orb-drift-a {
+  from {
+    transform: translate(-4%, -4%) scale(1);
+  }
+  to {
+    transform: translate(14%, 12%) scale(1.14);
+  }
+}
+@keyframes orb-drift-b {
+  from {
+    transform: translate(4%, 4%) scale(1.05);
+  }
+  to {
+    transform: translate(-14%, -10%) scale(0.9);
+  }
+}
+@keyframes orb-drift-c {
+  from {
+    transform: translate(-8%, 4%) scale(0.96);
+  }
+  to {
+    transform: translate(10%, -14%) scale(1.16);
+  }
+}
+@keyframes orb-ripple {
+  0% {
+    transform: scale(1);
+    opacity: 0.55;
+  }
+  100% {
+    transform: scale(1.42);
+    opacity: 0;
+  }
+}
+@keyframes orb-talk {
+  0% {
+    transform: scale(0.76, 0.26);
+  }
+  22% {
+    transform: scale(0.94, 0.92);
+  }
+  40% {
+    transform: scale(0.7, 0.44);
+  }
+  62% {
+    transform: scale(1.04, 1.08);
+  }
+  80% {
+    transform: scale(0.82, 0.58);
+  }
+  100% {
+    transform: scale(0.92, 0.84);
+  }
+}
+@keyframes orb-speak-pulse {
+  from {
+    transform: scale(0.985);
+  }
+  to {
+    transform: scale(1.025);
+  }
+}
+
+/* ---------- dot: the inline marker beside JARVIS's name / "Thinking" ---------- */
+.orb--dot {
+  --orb: 18px;
+  display: inline-block;
+  flex: none;
+  vertical-align: middle;
+  overflow: visible;
+  background: radial-gradient(circle at 34% 30%, #ecfdff 0%, #7ee7ff 30%, #60a5fa 58%, #8b6cf0 88%);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.45),
+    0 0 10px rgba(103, 232, 249, 0.55);
+}
+.orb--dot.orb--speaking,
+.orb--dot.orb--thinking,
+.orb--dot.orb--listening,
+.orb--dot.orb--working {
+  animation: orb-dot-live 1.2s ease-in-out infinite alternate;
+}
+@keyframes orb-dot-live {
+  from {
+    transform: scale(0.86);
+    opacity: 0.78;
+  }
+  to {
+    transform: scale(1.08);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orb *,
+  .orb--dot {
+    animation: none !important;
+  }
+  .orb-mouth-open {
+    transform: none;
+  }
+  .orb--speaking .orb-mouth-rest {
+    opacity: 1;
+  }
+  .orb--speaking .orb-mouth-open {
+    opacity: 0;
+  }
+}

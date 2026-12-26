@@ -1,0 +1,38 @@
+{
+  "versionName": "3.2.1",
+  "title": "Custom AI providers, a face for JARVIS, and a cleaner look",
+  "features": [
+    {
+      "id": "custom-provider",
+      "title": "Your own AI provider",
+      "description": "Pick Custom provider for TokenRouter or any OpenAI-compatible API: set the base URL, model id and key in Settings."
+    },
+    {
+      "id": "aurora-head",
+      "title": "A face for JARVIS",
+      "description": "A floating aurora-lit head with a clean white vector face. Its mouth moves while JARVIS reads a reply out, and it ripples when it listens."
+    },
+    {
+      "id": "chat-stage",
+      "title": "A clean chat page",
+      "description": "Replies, cards and artifacts now sit on an off-white stage, with dark code blocks kept easy to read."
+    },
+    {
+      "id": "theme-icons",
+      "title": "Refreshed sci-fi look",
+      "description": "A new cyan-accented dark theme and crisp Lucide-style icons across activity rows, action cards, overlays and weather."
+    },
+    {
+      "id": "site-redesign",
+      "title": "New project site",
+      "description": "A redesigned landing page with the phone, PC and TV tour at 1919-14.github.io/jarvis."
+    }
+  ],
+  "fixes": [
+    {
+      "id": "provider-ready",
+      "title": "Starts with pooled or Custom keys alone",
+      "description": "JARVIS no longer asks for a built-in Gemini or Groq key when only a Custom or pooled provider key is set."
+    }
+  ]
+}

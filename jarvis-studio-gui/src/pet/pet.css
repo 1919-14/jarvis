@@ -232,6 +232,16 @@ text.blip-fx {
 .blip-fx--note {
   animation: blip-pop 0.6s cubic-bezier(0.3, 1.6, 0.5, 1) both;
 }
+.blip-fx--note path {
+  fill: none;
+  stroke: var(--blip-eye);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.blip-fx--note circle {
+  fill: var(--blip-eye);
+}
 .blip-fx--waves path {
   fill: none;
   stroke: var(--blip-eye);

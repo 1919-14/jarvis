@@ -103,6 +103,7 @@ export function ecosystemHealth(
     "openrouter_key",
     "nvidia_key",
     "mistral_key",
+    "custom_key",
   ].some((name) => sys[`has_${name}`] === true);
   rows.push({
     id: "providers",

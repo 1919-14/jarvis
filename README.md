@@ -5,17 +5,21 @@
 
 JARVIS is a voice assistant for Android that can open your apps, handle stuff on your paired Windows PC, dig up answers with sources, build you pages and documents, and actually remember things about you. Say **"Hey Jarvis"**, type something, or pull it up over whatever app you're in. Your call.
 
-**New in 3.1:** say several things in one go, everyday wording runs instantly, JARVIS learns how you phrase things, and you (or JARVIS) can edit the pages and documents it makes. Plus everything from 3.0: faster answers, a redesigned home and chat, JARVIS over any app, pages/documents/code you can keep, PDF and text-file attachments, a STOP that cancels the request in flight, and much better contact matching.
+**New in 3.2.1:** pick **Custom provider** in Settings to run JARVIS on [TokenRouter](https://tokenrouter.com/) or any OpenAI-compatible endpoint with your own base URL, model and key. JARVIS now has a face: a floating aurora-lit head (cyan, violet and soft-blue light with a clean white vector face) whose mouth moves while it reads a reply, on a clean off-white chat stage. The app gets a refreshed cyan sci-fi theme with Lucide-style icons, and the project site is redesigned. Plus everything from 3.2: routines that run while JARVIS is closed, Blip, Missions, "What did I miss?", Telegram, casting, earbuds and your own MCP tools.
 
 There's an ecosystem foundation preview that adds Health and private diagnostics. It's off until you flip it on in Settings → Advanced → Ecosystem Health → Foundation preview. Nothing about your current setup changes, and the [later ecosystem milestones](docs/ECOSYSTEM-PLAN.md) are still waiting on the recorded [live acceptance gate](docs/acceptance/FOUNDATION.md).
 
 **[Download for Android](https://github.com/1919-14/jarvis/releases/latest)**
 · [Website](https://1919-14.github.io/jarvis/)
 · [Get started](#get-started)
-· [What's new in 3.2](https://github.com/1919-14/jarvis/releases/tag/v3.2.0)
+· [What's new in 3.2.1](https://github.com/1919-14/jarvis/releases/tag/app3.2.1)
 · [Windows companion](https://github.com/1919-14/jarvis-windows)
 
-<p align="center"><img src="screenshot-home.png" width="340" alt="JARVIS for Android - home screen" /></p>
+<p align="center">
+  <img src="screenshot-home.png" width="300" alt="JARVIS for Android - home screen with the aurora head" />
+  <img src="screenshot-chat.png" width="300" alt="JARVIS for Android - chat with the aurora head" />
+  <img src="screenshot-settings.png" width="300" alt="JARVIS for Android - custom provider settings" />
+</p>
 
 ## The good stuff
 
@@ -25,11 +29,11 @@ Tell JARVIS to open an app, play a song, snap a photo or change a setting. It lo
 
 The everyday stuff (flashlight, volume, brightness, timers, opening an app) skips all that and runs instantly, even before you've added an AI key. Say several in one go ("torch on and set an alarm for 7") and it runs each step and tells you how each went. Say something your own way twice and it learns it, so next time it skips the AI (**Memory ▸ Learned phrasings**). Messages and calls find the right contact even with a nickname like "Mom", accents or emoji, the words in a different order or a typo or two, and JARVIS asks "Did you mean …?" when it isn't sure. You always get a confirmation on screen before anything goes out, so no accidental "I love you" to your boss. **"Hey Jarvis"** listens on-device through a foreground service, even when the app's in the background. Tap-to-talk sends as soon as you stop speaking, and spoken replies and conversation mode are in there too.
 
-### A home that gets out of the way
+### A home that speaks, with an aurora-lit face
 
-The phone home talks in sentences instead of widgets: a greeting, the weather, a few things to try, and your answer right there in big type. One bar at the bottom does typing and talking, and the orb in it is the talk button, right under your thumb. The **+** menu attaches a photo or file, turns on web search for your next request, or runs a routine. If something needs fixing (say, app control is off), a banner tells you. All of it sits on a 3D background.
+The phone home talks in sentences instead of widgets: a greeting, the weather, a few things to try, and your answer right there in big type. Above it floats **JARVIS's face**: a minimal head made of flowing cyan, violet and soft-blue aurora light with foggy edges and a clean glowing white vector face — high curved brows, dot eyes, an L-shaped nose and a calm expression. Its mouth opens and closes while JARVIS reads a reply out, and it ripples when it's listening. One bar at the bottom does typing and talking, and its orb is the talk button, right under your thumb. Chat sits on a clean off-white stage so replies, cards and artifacts stay readable, while the dark theme stays a quiet sci-fi canvas around it. The **+** menu attaches a photo or file, turns on web search for your next request, or runs a routine. If something needs fixing (say, app control is off), a banner tells you.
 
-Sitting on that bar is **Blip**, a tiny drone that keeps you company. Every phone gets its own (colour, antenna, personality, sometimes a hat, and once in a while a rare shiny one). It listens, thinks and works along with JARVIS, looks pleased only when something actually worked, and dozes off if you leave it alone. It also doubles as a status light: a little badge when something needs you, an amber antenna while the microphone is on and a green dot while the camera is. Tap it to hear what's going on, with a button to fix anything that needs it; hold to pet it. During a phone task it floats beside the STOP button, so you can see how the task is going (it holds its fins over its eyes while a password field is on screen, a sign that JARVIS won't type in it). Don't want it? **☰ ▸ Appearance ▸ Blip**.
+Sitting on that bar is **Blip**, a tiny drone that keeps you company. Every phone gets its own (colour, antenna, personality, sometimes a hat, and once in a while a rare shiny one). It listens, thinks and works along with JARVIS, looks pleased only when something actually worked, and dozes off if you leave it alone. It also doubles as a status light: a little badge when something needs you, an amber antenna while the microphone is on and a green dot while the camera is. Tap it to hear what's going on, with a button to fix anything that needs it; hold to pet it. During a phone task it floats beside the STOP button, so you can see how the task is going (it holds its fins over its eyes while a password field is on screen, a sign that JARVIS won't type in it). Don't want it? **Menu ▸ Appearance ▸ Blip**.
 
 ### Watch it work in chat
 
@@ -37,7 +41,7 @@ Replies come as cards with a thinking indicator while JARVIS works. Code blocks 
 
 ### Pages, documents and code
 
-Ask JARVIS to **make** something and it shows up as a card in chat: a web page that runs ("make me a tip calculator", "a snake game"), a document (notes, essays, letters) you can **Save as PDF**, or code with **Copy**. Tap **Edit** to change the text yourself, or ask JARVIS to change one line and it edits just that bit. Bigger changes rewrite the same one, keeping earlier versions you can step back through and restore. **☰ ▸ Artifacts** lists everything it's made, and **Share** sends one as a file. Pages run in a locked-down viewer that can't reach JARVIS, your files or your keys.
+Ask JARVIS to **make** something and it shows up as a card in chat: a web page that runs ("make me a tip calculator", "a snake game"), a document (notes, essays, letters) you can **Save as PDF**, or code with **Copy**. Tap **Edit** to change the text yourself, or ask JARVIS to change one line and it edits just that bit. Bigger changes rewrite the same one, keeping earlier versions you can step back through and restore. **Menu ▸ Artifacts** lists everything it's made, and **Share** sends one as a file. Pages run in a locked-down viewer that can't reach JARVIS, your files or your keys.
 
 ### Specialist agents (research runs right on your phone)
 
@@ -56,7 +60,7 @@ Handoffs between agents and whatever they find show up right in the conversation
 
 ### Hand gestures (preview)
 
-Open **☰ ▸ Activities** to read, follow steps or control music hands-free. **Guide** walks you through placement, practice and assigning actions. Hit **Learn** to practice without anything actually triggering, or **Tune** for presets and mappings, then fire up the camera when you're ready. Custom-pose capture has you pick the action first, shows a countdown with progress, then lets you try a safe practice run. The same settings live under **Settings → Advanced → Activities & gestures**.
+Open **Menu ▸ Activities** to read, follow steps or control music hands-free. **Guide** walks you through placement, practice and assigning actions. Hit **Learn** to practice without anything actually triggering, or **Tune** for presets and mappings, then fire up the camera when you're ready. Custom-pose capture has you pick the action first, shows a countdown with progress, then lets you try a safe practice run. The same settings live under **Settings → Advanced → Activities & gestures**.
 
 You can control music/TV, PC slides, push-to-talk, instructions and timers, reading/bookmarks, saved routines, mic mute, countdown photos, HUD pinch/drag and your own calibrated poses. Remap whatever you want and tweak the hold/release timing. Recognition stays on-device, there's always a visible Stop button, and sessions cap out at five minutes. Check [gesture controls](docs/GESTURE-CONTROLS.md) for setup, defaults and limitations.
 
@@ -88,13 +92,13 @@ Got stuff you ask for all the time? Make it a named routine like **"movie night"
 
 ### Cyan Iron Man HUD, or a clean Modern look
 
-**☰ ▸ Appearance** switches between the clean **Modern** look and full **Iron Man** with the animated reactor and helmet, HUD fonts and ring gauges. Tweak colours, fonts, glow, backgrounds (your own pic works too), which cards show, their order and spacing. Save your own themes or import someone else's. Or just say "Switch to Iron Man mode".
+**Menu ▸ Appearance** switches between the clean **Modern** look and full **Iron Man** with the animated reactor and helmet, HUD fonts and ring gauges. The default dark theme has a refreshed cyan sci-fi accent and Lucide-style icons across the app. Tweak colours, fonts, glow, backgrounds (your own pic works too), which cards show, their order and spacing. Save your own themes or import someone else's. Or just say "Switch to Iron Man mode".
 
 Settings, memory and recent chats are all searchable, so nothing's hard to find.
 
 ### Pick your AI (with backups if one flakes out)
 
-Use **Gemini, Groq or Vertex AI**, and toss in optional OpenRouter, NVIDIA and Mistral keys if you want. Pick a provider and model yourself, or let **Auto** route requests across whatever models your keys can reach. Smart routing looks at how hard the task is and how the models rank, and if a model is overloaded or out of quota, the next one starts straight away.
+Use **Gemini, Groq, Vertex AI or a Custom provider**, and toss in optional OpenRouter, NVIDIA and Mistral keys if you want. The Custom provider works with [TokenRouter](https://tokenrouter.com/) (pre-filled as `https://api.tokenrouter.com/v1`) or any OpenAI-compatible API: pick **Custom provider** under **Settings → Intelligence** for the base URL and model id, and add the key under **Settings → API Keys**. Pick a provider and model yourself, or let **Auto** route requests across whatever models your keys can reach. Smart routing looks at how hard the task is and how the models rank, and if a model is overloaded or out of quota, the next one starts straight away.
 
 Answers are quick: everyday requests think only as much as they need, and the connection to the model opens while you're still talking or typing. Web search can fall back to [Tavily](https://tavily.com/) and [Keenable](https://docs.keenable.ai) if you add their keys (Keenable logs searches under its default data policy).
 
@@ -117,17 +121,17 @@ Also in the box: weather, news, web search, places and directions, reminders, al
 
 ## Get started
 
-**Android 7.0+ · 64-bit ARM · Current release: v3.2.0**
+**Android 7.0+ · 64-bit ARM · Current release: v3.2.1**
 
 1. **[Grab the latest APK](https://github.com/1919-14/jarvis/releases/latest)** and install it on your phone.
-2. **Poke around without an AI key**, or **hook up a provider** during setup. Get a key from [Google AI Studio](https://aistudio.google.com/) or [Groq](https://console.groq.com/), or use a Vertex AI service-account JSON file for Google Cloud.
+2. **Poke around without an AI key**, or **hook up a provider** during setup. Get a key from [Google AI Studio](https://aistudio.google.com/) or [Groq](https://console.groq.com/), use a Vertex AI service-account JSON file for Google Cloud, or pick **Custom provider** for TokenRouter or any OpenAI-compatible endpoint.
 3. **Turn on what you want.** App control needs Android Accessibility access. Contacts, notification access and other permissions get requested when they're needed.
 4. **Make it one gesture away (optional).** **Settings → Voice → Make JARVIS your phone's assistant**, then pick JARVIS as the digital assistant app. Your assistant gesture now pops JARVIS up as a card over whatever app you're in, already listening, in place of your current assistant. It answers, does the thing, and gets out of the way.
-5. **Start with the orb or the bar at the bottom.** If you feel like it, open **☰ ▸ PC & TV** to pair the [Windows app](https://github.com/1919-14/jarvis-windows) or set up your TV.
+5. **Start with the aurora head or the bar at the bottom.** If you feel like it, open **Menu ▸ PC & TV** to pair the [Windows app](https://github.com/1919-14/jarvis-windows) or set up your TV.
 
-Not sure how something works? **☰ ▸ Docs** explains every feature, with requests you can try straight from the page. First launch goes straight to setup. **☰ ▸ Edit top bar** picks your shortcut buttons and their order (replay the intro to the buttons from there too); swipe the bar if they don't all fit. The home screen starts simple; **☰ ▸ Appearance** brings back the device, battery, network and action-log cards. **☰ ▸ Ideas** has example requests if you're stuck on what to say.
+Not sure how something works? **Menu ▸ Docs** explains every feature, with requests you can try straight from the page. First launch goes straight to setup. **Menu ▸ Edit top bar** picks your shortcut buttons and their order (replay the intro to the buttons from there too); swipe the bar if they don't all fit. The home screen starts simple; **Menu ▸ Appearance** brings back the device, battery, network and action-log cards. **Menu ▸ Ideas** has example requests if you're stuck on what to say.
 
-Your keys are encrypted on the phone with Android Keystore and only go to their own provider. Check [security and permissions](docs/SECURITY.md) to see how phone and PC control are protected.
+Your keys are encrypted on the phone with Android Keystore and only go to their own provider — the Custom provider key is only sent to the base URL you set. Check [security and permissions](docs/SECURITY.md) to see how phone and PC control are protected.
 
 <details>
 <summary><strong>Compatibility, experimental features and test coverage</strong></summary>
@@ -137,7 +141,7 @@ Your keys are encrypted on the phone with Android Keystore and only go to their 
 - **"Send this to the TV"** hands off supported YouTube or Netflix playback from your phone, and it needs notification access. YouTube uses the detected playback position, and Netflix uses its saved resume point. The phone-to-TV handoff still needs an end-to-end device test.
 - **Phone-side WhatsApp commands** are experimental and still need an end-to-end device test. Listed contacts can send "Jarvis, …" requests, answered through WhatsApp's notification reply action, even when the PC is offline. Set it up in **Settings → Devices**. "Message yourself" doesn't create the notifications this relies on, so if you want to use your own number, JARVIS needs a separate number. Android's background limits may mean you have to tap a notification to keep things going.
 - **Telegram** is experimental and hasn't been tested on a device yet. Make your own bot with @BotFather, paste its token in **Settings → Devices → Telegram**, then message the bot from your account and allow yourself there. It can do what WhatsApp commands can, never more. Like WhatsApp, it answers while Android lets JARVIS run; otherwise a tap-to-run notification appears.
-- **Standing reminders, Check my setup, About you and the overnight digest** are new and haven't been run on a device yet.
+- **Standing reminders, Check my setup, About you and the overnight digest** are new and haven't been run on a device yet. So are the **Custom provider**, the **aurora head's speaking animation** and the refreshed theme; the automated tests cover the routing, settings and rendering, but a real-phone pass is still on the list.
 - **Android permissions** can limit direct controls. Wi-Fi, Bluetooth, mobile data and airplane mode fall back to the step-by-step operator when direct switching is blocked. On Android 15+, JARVIS can only directly end the Do Not Disturb rule it started itself. For sideloaded notification access, you may need to go to **App info → ⋮ → Allow restricted settings** first.
 - **Research** reads public page text, so JavaScript-only, login-protected or challenged pages might need another source. Places lookup can fail when public map services time out.
 - **Test coverage** differs per feature. What's been checked on a real device and what's only unit-tested is in the status doc below.
@@ -208,7 +212,7 @@ The app checks for updates at launch and roughly every six hours in the backgrou
 
 ### Quick APK builds from a tag
 
-Push any tag starting with `app` (for example `app3.2.0`) and `.github/workflows/build-apk.yml` builds a debug arm64 APK on GitHub Actions and attaches it to that tag's GitHub Release. The same APK is kept as the `jarvis-apk` workflow artifact, and "Run workflow" builds it without publishing a release. This debug APK is signed with the runner's debug key, so it installs as a fresh copy and can't update a copy signed with the release key; uninstall the old copy first.
+Push any tag starting with `app` (for example `app3.2.1`) and `.github/workflows/build-apk.yml` builds a debug arm64 APK on GitHub Actions and attaches it to that tag's GitHub Release. The same APK is kept as the `jarvis-apk` workflow artifact, and "Run workflow" builds it without publishing a release. This debug APK is signed with the runner's debug key, so it installs as a fresh copy and can't update a copy signed with the release key; uninstall the old copy first.
 
 ### Signed release
 
@@ -230,7 +234,7 @@ How the updater works is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Keys and security
 
-JARVIS needs at least one free key, either [Google AI Studio](https://aistudio.google.com/) (Gemini) or [Groq](https://console.groq.com/), entered in the app's Settings. OpenRouter, NVIDIA and Mistral keys are optional extra fallbacks, and a Vertex AI service-account JSON works too. You can also add a [Tavily](https://tavily.com/) or [Keenable](https://docs.keenable.ai) key to back up web search when Gemini can't answer. Keys live on the phone, encrypted with an Android Keystore key, only go to the provider they belong to, and there are none in this repo.
+JARVIS needs at least one AI provider key, either a free [Google AI Studio](https://aistudio.google.com/) (Gemini) or [Groq](https://console.groq.com/) key, a [TokenRouter](https://tokenrouter.com/) or other OpenAI-compatible key with **Custom provider**, or a Vertex AI service-account JSON, entered in the app's Settings. OpenRouter, NVIDIA and Mistral keys are optional extra fallbacks. You can also add a [Tavily](https://tavily.com/) or [Keenable](https://docs.keenable.ai) key to back up web search when Gemini can't answer. Keys live on the phone, encrypted with an Android Keystore key, only go to the provider they belong to, and there are none in this repo.
 
 Giving an assistant control of your phone is a real trust decision, and we don't take it lightly. [docs/SECURITY.md](docs/SECURITY.md) covers what the app does to limit the risk and what's still open. If you find a vulnerability, please report it privately through GitHub's *Report a vulnerability* (Security tab) instead of a public issue.
 

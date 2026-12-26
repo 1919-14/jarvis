@@ -12,6 +12,7 @@ import { LIVE_TOOL_STATES } from "../hooks/chatToolActivity";
 import RouteChip from "../components/RouteChip";
 import { stripMarkdownForSpeech } from "../brain/formatting";
 import { greeting, runRoutine, weatherLine } from "./homeData";
+import Orb from "./Orb";
 import "../components/mobile-app-bar.css";
 import "./phone-home.css";
 
@@ -168,6 +169,9 @@ export default function PhoneHome({
 
   return (
     <section className={`ph${listening ? " ph--hushed" : ""}`} aria-label="JARVIS">
+      <div className="ph-head">
+        <Orb status={status} decorative />
+      </div>
       <h1 className="ph-hello">
         {greeting(new Date().getHours())}.
         <span className="ph-brief">{weatherLine(weather) || "What can I do for you?"}</span>

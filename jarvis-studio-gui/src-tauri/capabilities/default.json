@@ -31,6 +31,7 @@
         { "url": "https://openrouter.ai/*" },
         { "url": "https://api.mistral.ai/*" },
         { "url": "https://integrate.api.nvidia.com/*" },
+        { "url": "https://api.tokenrouter.com/*" },
         { "url": "https://api.tavily.com/*" },
         { "url": "https://api.keenable.ai/*" },
         { "url": "https://api.github.com/repos/1919-14/jarvis/releases/latest" },

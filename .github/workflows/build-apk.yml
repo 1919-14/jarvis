@@ -1,4 +1,4 @@
-# Push a tag starting with "app" (for example app3.2.0) and this builds a debug
+# Push a tag starting with "app" (for example app3.2.1) and this builds a debug
 # arm64 APK on GitHub Actions, uploads it as a workflow artifact, and attaches it
 # to the tag's GitHub Release. "Run workflow" builds the same APK without a release.
 # Debug APKs are signed with the runner's debug key: fine for sideloading as a fresh

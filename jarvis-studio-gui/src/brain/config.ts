@@ -30,6 +30,8 @@ export interface BrainConfig {
     openrouter?: string[];
     mistral?: string[];
     nvidia?: string[];
+    /** User-entered OpenAI-compatible provider (TokenRouter, a local gateway…). */
+    custom?: string[];
     /** Web-search backup when Gemini grounding can't answer. Not a chat model. */
     tavily?: string[];
     /** Second web-search backup, after Tavily. Not a chat model. */
@@ -58,6 +60,11 @@ export interface BrainConfig {
   autoSwitchModels?: boolean;
   /** Service Account JSON (Vertex AI on mobile). */
   vertexServiceAccountJson?: string;
+  /** Base URL for the Custom (OpenAI-compatible) provider, e.g. TokenRouter's
+   *  `https://api.tokenrouter.com/v1`. Not a secret. */
+  customBaseUrl?: string;
+  /** The saved model id for the Custom provider, used when routing there in Auto. */
+  customModel?: string;
 }
 
 export const DEFAULT_CONFIG: BrainConfig = {
@@ -66,16 +73,18 @@ export const DEFAULT_CONFIG: BrainConfig = {
   keys: {},
 };
 
-/** True when the active tier has the credentials it needs to talk to its LLM. */
+/** True when at least one route-capable credential (or the local tier) is configured.
+ *  The route ladder decides which providers actually answer; a pooled or Custom key
+ *  alone is enough to start a turn. Vertex needs its Service Account JSON. */
 export function configReady(cfg: BrainConfig): boolean {
-  switch (cfg.tier) {
-    case "vertex":
-      return Boolean(cfg.vertexServiceAccountJson);
-    case "gemini":
-      return Boolean(cfg.keys.gemini?.length);
-    case "groq":
-      return Boolean(cfg.keys.groq?.length);
-    case "local":
-      return true;
-  }
+  if (cfg.tier === "vertex") return Boolean(cfg.vertexServiceAccountJson);
+  if (cfg.tier === "local") return true;
+  return Boolean(
+    cfg.keys.gemini?.length ||
+      cfg.keys.groq?.length ||
+      cfg.keys.openrouter?.length ||
+      cfg.keys.nvidia?.length ||
+      cfg.keys.mistral?.length ||
+      cfg.keys.custom?.length,
+  );
 }

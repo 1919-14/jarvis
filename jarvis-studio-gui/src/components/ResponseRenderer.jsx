@@ -7,6 +7,7 @@ import { DocumentView, InlineMarkdown, MarkdownTable } from "./Markdown";
 // Headings, lists and quotes in a chat reply get real structure; plain prose stays a paragraph.
 const BLOCK_MD = /^\s{0,3}#{1,6}\s+\S|^\s*(?:[-*+]|\d+[.)])\s+\S|^\s*>/m;
 import CodeBlock from "./CodeBlock";
+import Icon from "./Icon";
 import { ArtifactCard } from "./Artifacts";
 import { ChatFixContext, FIX_LABELS } from "./chatFix";
 import { confirmPhrasing } from "../brain/learnedPhrasings";
@@ -191,65 +192,67 @@ const CHIPS = new Set(["artifact", "fix", "learn"]);
 function ActionCard({ results, runAction }) {
   const icon = (t) =>
     ({
-      open_app: "🪟",
-      open: "🪟",
-      launch: "🪟",
-      close_app: "🗙",
-      close: "🗙",
-      kill: "🗙",
-      open_url: "🌐",
-      url: "🌐",
-      website: "🌐",
-      search_web: "🔍",
-      search: "🔍",
-      browse: "🔍",
-      open_folder: "📁",
-      folder: "📁",
-      system: "⚙️",
-      media: "⏯️",
-      volume: "🔊",
-      set_volume: "🔊",
-      power: "⏻",
-      shutdown: "⏻",
-      restart: "🔄",
-      time: "🕐",
-      current_time: "🕐",
-      day: "📅",
-      date: "📅",
-      ip_address: "🛰️",
-      ip: "🛰️",
-      location: "📍",
-      geolocate: "📍",
-      internet_speed: "📶",
-      speedtest: "📶",
-      qr_code: "🔳",
-      qr: "🔳",
-      screenshot: "📸",
-      read_pdf: "📄",
-      text_to_pdf: "📝",
-      record: "⏺️",
-      list_dir: "📂",
-      read_file: "📄",
-      open_file: "📂",
-      generate_image: "🎨",
-      image: "🎨",
-      web_search: "🔍",
-      web_answer: "🔍",
-      schedule: "🗓️",
-      silence: "🤫",
-      sleep_mode: "😴",
-      browser: "🌐",
-      web: "🌐",
-      browser_task: "🤖",
-      computer: "🖱",
-      computer_task: "🤖",
-    })[t] ?? "⚡";
+      open_app: "window",
+      open: "window",
+      launch: "window",
+      close_app: "close",
+      close: "close",
+      kill: "close",
+      open_url: "globe",
+      url: "globe",
+      website: "globe",
+      search_web: "search",
+      search: "search",
+      browse: "search",
+      open_folder: "folder",
+      folder: "folder",
+      system: "settings",
+      media: "play",
+      volume: "volume",
+      set_volume: "volume",
+      power: "power",
+      shutdown: "power",
+      restart: "restart",
+      time: "clock",
+      current_time: "clock",
+      day: "calendar",
+      date: "calendar",
+      ip_address: "globe",
+      ip: "globe",
+      location: "pin",
+      geolocate: "pin",
+      internet_speed: "activity",
+      speedtest: "activity",
+      qr_code: "qr",
+      qr: "qr",
+      screenshot: "camera",
+      read_pdf: "note",
+      text_to_pdf: "edit",
+      record: "record",
+      list_dir: "folder",
+      read_file: "note",
+      open_file: "folder",
+      generate_image: "image",
+      image: "image",
+      web_search: "search",
+      web_answer: "search",
+      schedule: "calendar",
+      silence: "mute",
+      sleep_mode: "moon",
+      browser: "globe",
+      web: "globe",
+      browser_task: "robot",
+      computer: "cursor",
+      computer_task: "robot",
+    })[t] ?? "spark";
   return (
     <div className="action-cards">
       {results.map((r, i) => (
         <div key={i} className={`action-card${r.ok ? "" : " action-card--fail"}`}>
           <div className="action-card-row">
-            <span className="action-ico">{icon(r.type)}</span>
+            <span className="action-ico">
+              <Icon name={icon(r.type)} size={16} />
+            </span>
             <span className="action-msg">{r.message}</span>
             <span className="action-state">{r.ok ? "✓" : "✕"}</span>
           </div>
@@ -263,7 +266,7 @@ function ActionCard({ results, runAction }) {
                     className="action-dl"
                     onClick={() => downloadDataUrl(r.image, r.message)}
                   >
-                    ⬇ Download
+                    <Icon name="download" size={14} /> Download
                   </button>
                   {/* Reliable fallback when the in-webview download fails: the
                       backend already saved the file, so open it from disk (the
@@ -274,7 +277,7 @@ function ActionCard({ results, runAction }) {
                       className="action-dl"
                       onClick={() => runAction({ type: "open_file", target: r.target })}
                     >
-                      📂 Open
+                      <Icon name="folder" size={14} /> Open
                     </button>
                   )}
                 </div>
