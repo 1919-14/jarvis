@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { mapPointToScreen } from "../brain/remote/webrtcScreen";
 import { useAndroidBack } from "../hooks/useAndroidBack";
+import Icon from "./Icon";
 
 /* ANDROID FORK — Remote Desktop (live view + direct control).
  *
@@ -554,7 +555,7 @@ export default function RemoteDesktop({
             flexShrink: 0,
           }}
         >
-          🎙
+          <Icon name="mic" size={16} />
         </button>
         <input
           value={cmdText}
@@ -629,7 +630,7 @@ export default function RemoteDesktop({
           disabled={!controlArmed}
           style={{ opacity: controlArmed ? 1 : 0.4 }}
         >
-          ⌨
+          <Icon name="keyboard" size={15} />
         </button>
         <button
           className="hud-fixed-btn"
@@ -641,7 +642,7 @@ export default function RemoteDesktop({
             background: gamepad ? "rgba(80,180,255,0.4)" : undefined,
           }}
         >
-          🎮
+          <Icon name="gamepad" size={15} />
         </button>
       </div>
     </div>

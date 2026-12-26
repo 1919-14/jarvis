@@ -3,8 +3,12 @@ import { describe, it, expect, vi } from "vitest";
 let body: unknown = null;
 let status = 200;
 let sent: Record<string, unknown> = {};
+let sentUrl = "";
+let sentHeaders: Record<string, string> | undefined = undefined;
 vi.mock("../tools/httpClient", () => ({
-  platformFetch: () => async (_url: string, init: { body: string }) => {
+  platformFetch: () => async (_url: string, init: { body: string; headers?: Record<string, string> }) => {
+    sentUrl = _url;
+    sentHeaders = init.headers;
     sent = JSON.parse(init.body) as Record<string, unknown>;
     return new Response(JSON.stringify(body), { status });
   },
@@ -12,6 +16,8 @@ vi.mock("../tools/httpClient", () => ({
 
 import {
   OpenAICompatProvider,
+  customChatUrl,
+  customModelsUrl,
   leadingSystem,
   toOpenAIMessages,
   wordsInsteadOfCall,
@@ -340,5 +346,102 @@ describe("OpenAICompatProvider — tool-call ids in a chained request", () => {
       model: "mistral-small-latest",
     });
     expect(calls[1]!.argumentError).toBeUndefined();
+  });
+});
+
+describe("Custom OpenAI-compatible provider", () => {
+  const customCfg = (over: Record<string, unknown> = {}) =>
+    ({
+      keys: { custom: ["ck-1"] },
+      customBaseUrl: "https://api.tokenrouter.com/v1",
+      customModel: "vendor/model-a",
+      ...over,
+    }) as unknown as BrainConfig;
+
+  it("normalizes the base URL for chat and model listing", () => {
+    expect(customChatUrl("https://api.tokenrouter.com/v1")).toBe(
+      "https://api.tokenrouter.com/v1/chat/completions",
+    );
+    expect(customChatUrl("https://api.tokenrouter.com/v1/")).toBe(
+      "https://api.tokenrouter.com/v1/chat/completions",
+    );
+    expect(customChatUrl("https://api.tokenrouter.com/v1/chat/completions")).toBe(
+      "https://api.tokenrouter.com/v1/chat/completions",
+    );
+    expect(customChatUrl(" https://proxy.example/openai/v1/ ")).toBe(
+      "https://proxy.example/openai/v1/chat/completions",
+    );
+    expect(customModelsUrl("https://api.tokenrouter.com/v1")).toBe(
+      "https://api.tokenrouter.com/v1/models",
+    );
+    expect(customModelsUrl("https://api.tokenrouter.com/v1/chat/completions/")).toBe(
+      "https://api.tokenrouter.com/v1/models",
+    );
+    expect(() => customChatUrl("ftp://host/v1")).toThrow(/base URL/i);
+    expect(() => customModelsUrl("")).toThrow(/base URL/i);
+  });
+
+  it("posts chat completions to the configured endpoint with the saved key and model", async () => {
+    body = { choices: [{ message: { content: "  hi there  " } }] };
+    status = 200;
+    const reply = await new OpenAICompatProvider(customCfg(), "custom").chat([
+      { role: "user", content: "hi" },
+    ], []);
+    expect(reply.text).toBe("hi there");
+    expect(sentUrl).toBe("https://api.tokenrouter.com/v1/chat/completions");
+    expect(sentHeaders).toMatchObject({
+      "Content-Type": "application/json",
+      Authorization: "Bearer ck-1",
+    });
+    expect(sent.model).toBe("vendor/model-a");
+    expect(sent.max_tokens).toBeUndefined();
+  });
+
+  it("prefers the requested model, then the saved custom model, then the tier model", async () => {
+    body = { choices: [{ message: { content: "ok" } }] };
+    status = 200;
+    const p = new OpenAICompatProvider(customCfg(), "custom");
+    await p.chat([{ role: "user", content: "hi" }], [], { model: "vendor/model-b" });
+    expect(sent.model).toBe("vendor/model-b");
+    await p.chat([{ role: "user", content: "hi" }], []);
+    expect(sent.model).toBe("vendor/model-a");
+    await new OpenAICompatProvider(
+      customCfg({ customModel: "", model: "vendor/from-tier" }),
+      "custom",
+    ).chat([{ role: "user", content: "hi" }], [], { model: "" });
+    expect(sent.model).toBe("vendor/from-tier");
+  });
+
+  it("uses a user-entered URL rather than the TokenRouter preset", async () => {
+    body = { choices: [{ message: { content: "ok" } }] };
+    status = 200;
+    await new OpenAICompatProvider(
+      customCfg({ customBaseUrl: "https://gateway.example/openai/v1/" }),
+      "custom",
+    ).chat([{ role: "user", content: "hi" }], []);
+    expect(sentUrl).toBe("https://gateway.example/openai/v1/chat/completions");
+  });
+
+  it("hands the native operator the custom wire with the resolved model", async () => {
+    const w = await new OpenAICompatProvider(customCfg(), "custom").wire({
+      model: "",
+      keyIndex: 0,
+    });
+    expect(w).toEqual({
+      url: "https://api.tokenrouter.com/v1/chat/completions",
+      headers: { Authorization: "Bearer ck-1" },
+      model: "vendor/model-a",
+      format: "openai",
+      maxTokensField: "max_tokens",
+    });
+  });
+
+  it("names the provider in errors and refuses a missing key", async () => {
+    await expect(
+      new OpenAICompatProvider(customCfg({ keys: {} }), "custom").chat(
+        [{ role: "user", content: "hi" }],
+        [],
+      ),
+    ).rejects.toThrow(/Custom provider API key missing/);
   });
 });

@@ -347,9 +347,14 @@
   color: #bfe6f2;
 }
 .co-step-ico {
+  display: inline-flex;
+  align-items: center;
   flex: 0 0 auto;
-  font-size: 10px;
   opacity: 0.9;
+}
+.co-plan-ico {
+  display: inline-flex;
+  align-items: center;
 }
 .co-step-txt {
   white-space: nowrap;

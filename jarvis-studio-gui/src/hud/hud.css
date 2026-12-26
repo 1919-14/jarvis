@@ -3,13 +3,13 @@
    Tokens are the desktop's neutral surfaces; the accent is --ac / --ac2 on .hud. */
 
 :root {
-  --bg-0: #0a0c10;
-  --bg-1: #0e1116;
-  --line: rgba(255, 255, 255, 0.07);
-  --txt: #e8edf2;
-  --txt-2: #9ba6b2;
-  --txt-3: #67717c;
-  --amber: #ffb648;
+  --bg-0: #070b12;
+  --bg-1: #0b111a;
+  --line: rgba(226, 232, 240, 0.075);
+  --txt: #eef2f6;
+  --txt-2: #98a4b3;
+  --txt-3: #667384;
+  --amber: #f5b955;
   --mono: "Share Tech Mono", ui-monospace, monospace;
   --disp: "Orbitron", "Inter", sans-serif;
   --body: "Inter", system-ui, sans-serif;

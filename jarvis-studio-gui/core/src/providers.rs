@@ -46,6 +46,8 @@ pub(crate) fn dispatch(name: &str, args: Value) -> Result<Value, CoreError> {
                 openai::chat_reasoning_effort(&preset, &model, &knobs)
             },
         ),
+        "custom_chat_url" => run(args, |(base,): (String,)| openai::custom_chat_url(&base)),
+        "custom_models_url" => run(args, |(base,): (String,)| openai::custom_models_url(&base)),
         "words_instead_of_call" => run(args, |(detail,): (String,)| {
             openai::words_instead_of_call(&detail)
         }),
@@ -128,5 +130,34 @@ mod tests {
             Ok(json!([1]))
         );
         assert!(call("providers.pick_openrouter", json!([{"data": 5}])).is_err());
+        assert_eq!(
+            call(
+                "providers.custom_chat_url",
+                json!(["https://api.tokenrouter.com/v1/"])
+            ),
+            Ok(json!("https://api.tokenrouter.com/v1/chat/completions"))
+        );
+        assert_eq!(
+            call(
+                "providers.custom_models_url",
+                json!(["https://api.tokenrouter.com"])
+            ),
+            Ok(json!("https://api.tokenrouter.com/v1/models"))
+        );
+        assert_eq!(
+            call(
+                "providers.custom_chat_url",
+                json!(["https://proxy.example/openai/v1/chat/completions"])
+            ),
+            Ok(json!("https://proxy.example/openai/v1/chat/completions"))
+        );
+        assert_eq!(
+            call("providers.custom_chat_url", json!(["http://"])),
+            Ok(json!(null))
+        );
+        assert_eq!(
+            call("providers.custom_chat_url", json!(["https://u:p@host/v1"])),
+            Ok(json!(null))
+        );
     }
 }

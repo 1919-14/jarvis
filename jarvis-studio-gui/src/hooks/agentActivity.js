@@ -7,39 +7,39 @@ export const AGENT_TASK_CAP = 10; // keep the last N autopilot tasks in the acti
 /** Each step code's icon: OperatorCore.kt's StepKind and the actions its commands, the
  *  TV's and a taught workflow's run (agent_step `kind`). */
 const STEP_ICONS = {
-  plan: "🧭",
-  look: "📷",
-  note: "📝",
-  wait: "⏳",
-  check: "✓",
-  done: "✓",
-  warn: "⚠",
-  open_app: "🚀",
-  tap: "🖱",
-  tap_point: "🖱",
-  tap_xy: "🖱",
-  long_press: "🖱",
-  double_tap: "🖱",
-  drag: "🖱",
-  focus: "🎯",
-  set_text: "⌨",
-  type: "⌨",
-  enter: "⌨",
-  keys: "⌨",
-  scroll: "↕",
-  back: "↩",
-  home: "⌂",
-  quick_settings: "⚙",
-  power: "⏻",
+  plan: "compass",
+  look: "camera",
+  note: "note",
+  wait: "hourglass",
+  check: "check",
+  done: "check",
+  warn: "warning",
+  open_app: "window",
+  tap: "cursor",
+  tap_point: "cursor",
+  tap_xy: "cursor",
+  long_press: "cursor",
+  double_tap: "cursor",
+  drag: "cursor",
+  focus: "target",
+  set_text: "keyboard",
+  type: "keyboard",
+  enter: "keyboard",
+  keys: "keyboard",
+  scroll: "scroll",
+  back: "undo",
+  home: "home",
+  quick_settings: "settings",
+  power: "power",
 };
 
 /** The icon for one step row of an activity feed, from its code (`step`: the agent_step
- *  event's `kind`); a failed step is ✕.
+ *  event's `kind`); a failed step is close.
  *  A step without a code (the desktop's own feed sends only text) gets a plain dot: its
  *  words are never read to guess one. */
 export function stepIcon(item) {
-  if (item?.ok === false) return "✕";
-  return STEP_ICONS[item?.step] ?? "•";
+  if (item?.ok === false) return "close";
+  return STEP_ICONS[item?.step] ?? "dot";
 }
 
 /** Normalise a raw base64 `agent_shot` payload into an <img>-ready src. */

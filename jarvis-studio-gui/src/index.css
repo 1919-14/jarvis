@@ -7,20 +7,20 @@
 }
 
 :root {
-  --bg-base: #04070d;
-  --bg-surface: #0e1116;
-  --bg-elevated: #151a21;
-  --accent: #00e5ff; /* JARVIS cyan */
-  --accent-soft: #6fe9ff;
+  --bg-base: #070b12;
+  --bg-surface: #0e141d;
+  --bg-elevated: #141c28;
+  --accent: #22d3ee; /* JARVIS cyan */
+  --accent-soft: #67e8f9;
   /* Derived, not fixed: a literal here stayed cyan while --accent changed. */
-  --accent-dim: color-mix(in srgb, var(--accent) 70%, #04070d);
-  --accent-amber: #ffb648; /* warm "speaking" accent */
-  --text-pri: #e8edf2;
-  --text-sec: #9ba6b2;
-  --text-muted: #67717c;
-  --border: rgba(255, 255, 255, 0.1);
-  --border-soft: rgba(255, 255, 255, 0.065);
-  --warning: #ffb648;
+  --accent-dim: color-mix(in srgb, var(--accent) 70%, #070b12);
+  --accent-amber: #f5b955; /* warm "speaking" accent */
+  --text-pri: #eef2f6;
+  --text-sec: #98a4b3;
+  --text-muted: #667384;
+  --border: rgba(226, 232, 240, 0.1);
+  --border-soft: rgba(226, 232, 240, 0.065);
+  --warning: #f5b955;
   --r: 10px;
   --r-sm: 7px;
   --mono: "Cascadia Mono", "Consolas", "SFMono-Regular", ui-monospace, monospace;
@@ -64,16 +64,16 @@
   --ease-inout: cubic-bezier(0.4, 0, 0.2, 1);
 
   /* Semantic colour roles */
-  --surface-1: #0e1116;
-  --surface-2: #12161c;
-  --surface-3: #181d25;
-  --line-1: rgba(255, 255, 255, 0.07);
-  --line-2: rgba(255, 255, 255, 0.11);
+  --surface-1: #0e141d;
+  --surface-2: #121a25;
+  --surface-3: #18222f;
+  --line-1: rgba(226, 232, 240, 0.08);
+  --line-2: rgba(226, 232, 240, 0.13);
   --line-accent: color-mix(in srgb, var(--accent) 38%, transparent);
   --color-danger: #ff6b7d;
   --color-danger-soft: #ff97a3;
   --color-success: #4ade9b;
-  --color-warn: #ffb648;
+  --color-warn: #f5b955;
   --on-accent: #03121a; /* text on a solid accent fill */
 
   --elev-1: 0 1px 2px rgba(0, 0, 0, 0.4);
@@ -411,6 +411,9 @@ html.app-mobile #root {
     0 6px 22px rgba(0, 0, 0, 0.45);
 }
 .action-dl {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   align-self: center;
   cursor: pointer;
   font: inherit;
@@ -459,9 +462,16 @@ html.app-mobile #root {
   border-left-color: #ff5468;
 }
 .action-ico {
-  font-size: 16px;
-  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  color: var(--accent);
   flex-shrink: 0;
+}
+.action-card--fail .action-ico {
+  color: #ff5468;
 }
 .action-msg {
   flex: 1;
@@ -761,9 +771,12 @@ html.app-mobile #root {
   user-select: text;
 }
 .activity-step-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
   width: 16px;
-  text-align: center;
+  height: 16px;
   opacity: 0.85;
 }
 .activity-step-txt {
@@ -1833,6 +1846,8 @@ html.app-mobile .state-msg-title {
 }
 /* The exact words of a message waiting for "Send". */
 .perm-quote {
+  display: flex;
+  gap: 8px;
   margin-top: 10px;
   padding: 10px 12px;
   border-radius: 12px;
@@ -1844,6 +1859,10 @@ html.app-mobile .state-msg-title {
   overflow-wrap: anywhere;
   max-height: 30vh;
   overflow-y: auto;
+}
+.perm-quote .icon {
+  margin-top: 2px;
+  color: var(--accent);
 }
 .perm-actions {
   display: flex;
@@ -1955,7 +1974,8 @@ html.app-mobile .state-msg-title {
   padding: 28px 24px;
 }
 .crash-guard-ico {
-  font-size: 26px;
+  display: flex;
+  justify-content: center;
   color: var(--warning);
   margin-bottom: 10px;
 }

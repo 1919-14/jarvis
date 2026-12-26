@@ -43,7 +43,7 @@ const SKILLS = [
   [/\bremember\b/, { say: "The app remembers that and syncs it to a paired PC. I forget everything when you close the tab." }],
   [
     new RegExp(`\\b(${Object.keys(COLOURS).join("|")})\\b`),
-    ([, c]) => ({ accent: COLOURS[c], say: COLOURS[c] ? `${c[0].toUpperCase()}${c.slice(1)} it is.` : "Back to orange." }),
+    ([, c]) => ({ accent: COLOURS[c], say: COLOURS[c] ? `${c[0].toUpperCase()}${c.slice(1)} it is.` : "Back to aurora cyan." }),
   ],
   [/\b(tv|television|telly|netflix|youtube)\b/, { play: "tv", say: "Here's what it does with your TV." }],
   [/\b(pc|computer|windows|laptop|desktop|notes|shopping)\b/, { play: "pc", say: "Here's the PC part." }],

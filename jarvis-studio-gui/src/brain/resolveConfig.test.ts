@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { GEMINI_DEFAULT, GROQ_DEFAULT, VERTEX_DEFAULT, resolveBrainConfig } from "./resolveConfig";
+import {
+  GEMINI_DEFAULT,
+  GROQ_DEFAULT,
+  TOKENROUTER_BASE_URL,
+  VERTEX_DEFAULT,
+  resolveBrainConfig,
+} from "./resolveConfig";
 
 describe("resolveBrainConfig", () => {
   it("honors an explicit vertex provider_mode with the picked Gemini model", () => {
@@ -137,5 +143,25 @@ describe("resolveBrainConfig", () => {
   it("keeps a Groq pick that matches no family pattern when Groq is the provider", () => {
     const cfg = resolveBrainConfig({ providerMode: "groq", groqKey: "gsk_x", model: "allam-2-7b" });
     expect(cfg.model).toBe("allam-2-7b");
+  });
+
+  it("scopes to a custom OpenAI-compatible provider with its own model and base URL", () => {
+    const cfg = resolveBrainConfig({
+      providerMode: "custom",
+      customKey: "ck_x",
+      customModel: "vendor/model",
+      model: "vendor/model",
+    });
+    expect(cfg.providerScope).toBe("custom");
+    expect(cfg.keys.custom).toEqual(["ck_x"]);
+    expect(cfg.model).toBe("vendor/model");
+    expect(cfg.customModel).toBe("vendor/model");
+    expect(cfg.customBaseUrl).toBe(TOKENROUTER_BASE_URL);
+    const other = resolveBrainConfig({
+      providerMode: "custom",
+      customKey: "ck_x",
+      customBaseUrl: " https://gateway.example/v1/ ",
+    });
+    expect(other.customBaseUrl).toBe("https://gateway.example/v1/");
   });
 });

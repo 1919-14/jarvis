@@ -145,4 +145,24 @@ describe("WebView configuration credential boundary", () => {
     expect(sanitizePublicConfig(["geminiKey", "secret"])).toEqual({});
     expect(sanitizePublicConfig({ geminiKey: "x", theme: "dark" })).toEqual({ theme: "dark" });
   });
+
+  it("treats the custom provider key as a secret while keeping its URL and model public", () => {
+    expect(
+      sanitizePublicConfig({
+        customKey: "ck_plaintext",
+        customBaseUrl: "https://api.tokenrouter.com/v1",
+        customModel: "vendor/model",
+      }),
+    ).toEqual({
+      customBaseUrl: "https://api.tokenrouter.com/v1",
+      customModel: "vendor/model",
+    });
+  });
+
+  it("migrates a legacy custom provider key into secure storage", async () => {
+    const { bridge, secure } = bridgeWith();
+    const result = await hydrateConfigSecrets(bridge, { customKey: "ck_legacy" });
+    expect(result.secrets.customKey).toBe("ck_legacy");
+    expect(secure.get("customKey")).toBe("ck_legacy");
+  });
 });

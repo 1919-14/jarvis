@@ -25,7 +25,17 @@ export function useStoredConfig(pushWarning) {
     Boolean(loadStored().conversationMode),
   );
 
-  const hasKey = secretsReady && Boolean(stored.geminiKey || stored.groqKey || stored.vertexSaJson);
+  const hasKey =
+    secretsReady &&
+    Boolean(
+      stored.geminiKey ||
+        stored.groqKey ||
+        stored.vertexSaJson ||
+        stored.openrouterKey ||
+        stored.mistralKey ||
+        stored.nvidiaKey ||
+        stored.customKey,
+    );
 
   // Replies are spoken in the voice chosen in Settings ("" = the engine's choice).
   useEffect(() => setSpeechVoice(stored.ttsVoice || ""), [stored.ttsVoice]);
@@ -81,6 +91,7 @@ export function useStoredConfig(pushWarning) {
         ["openrouterKey", "openrouter_api_key"],
         ["mistralKey", "mistral_api_key"],
         ["nvidiaKey", "nvidia_api_key"],
+        ["customKey", "custom_api_key"],
         ["tavilyKey", "tavily_api_key"],
         ["keenableKey", "keenable_api_key"],
         ["telegramToken", "telegram_bot_token"],
@@ -138,6 +149,9 @@ export function useStoredConfig(pushWarning) {
         if (typeof cfg.pinned_location === "string")
           next.pinnedLocation = cfg.pinned_location.trim();
         if (typeof cfg.provider_mode === "string") next.providerMode = cfg.provider_mode.trim();
+        if (typeof cfg.custom_base_url === "string")
+          next.customBaseUrl = cfg.custom_base_url.trim();
+        if (typeof cfg.custom_model === "string") next.customModel = cfg.custom_model.trim();
         if (typeof cfg.conversation_mode === "boolean")
           next.conversationMode = cfg.conversation_mode;
         if (typeof cfg.calendar_sync === "boolean") next.calendarSync = cfg.calendar_sync;

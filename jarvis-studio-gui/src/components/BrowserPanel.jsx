@@ -5,6 +5,7 @@
 import { useEffect, useRef, useMemo, useState } from "react";
 import { useWebSocket } from "../hooks/useWebSocket";
 import { stepIcon } from "../hooks/agentActivity";
+import Icon from "./Icon";
 import { PANEL_W } from "./browserPanelWindow";
 import "./browser-panel.css";
 
@@ -268,25 +269,33 @@ export default function BrowserPanel() {
         {stepRows.length > 0 && <div className="bp-steps-label">Activity log</div>}
         {steps.length === 0 && visible && (
           <div className="bp-step bp-step--muted">
-            <span className="bp-step-ico">⏳</span>
+            <span className="bp-step-ico">
+              <Icon name="hourglass" size={13} />
+            </span>
             <span className="bp-step-txt">Watching the page…</span>
           </div>
         )}
         {stepRows.map((it, i) => (
           <div key={i} className={`bp-step${it.ok === false ? " bp-step--fail" : ""}`}>
-            <span className="bp-step-ico">{stepIcon(it)}</span>
+            <span className="bp-step-ico">
+              <Icon name={stepIcon(it)} size={13} />
+            </span>
             <span className="bp-step-txt">{it.line}</span>
           </div>
         ))}
         {runningBrowser && (
           <div className="bp-step bp-step--live">
-            <span className="bp-step-ico">⏳</span>
+            <span className="bp-step-ico">
+              <Icon name="hourglass" size={13} />
+            </span>
             <span className="bp-step-txt">Working…</span>
           </div>
         )}
         {!runningBrowser && status === "thinking" && (
           <div className="bp-step bp-step--live">
-            <span className="bp-step-ico">⏳</span>
+            <span className="bp-step-ico">
+              <Icon name="hourglass" size={13} />
+            </span>
             <span className="bp-step-txt">Thinking…</span>
           </div>
         )}

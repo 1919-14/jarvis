@@ -380,7 +380,7 @@ export function JarvisHUD({
       style={lookStyle}
     >
       <div className="home-bg" aria-hidden="true">
-        {background === "3d" && (
+        {background === "3d" && !IS_MOBILE && (
           <Depth
             status={shownStatus}
             rgb={c.rgb}

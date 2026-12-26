@@ -32,6 +32,8 @@ export function useModels({ stored, secretsReady, pushWarning }) {
         gemini: stored.geminiKey,
         groq: stored.groqKey,
         vertexSaJson: stored.vertexSaJson,
+        customKey: stored.customKey,
+        customBaseUrl: stored.customBaseUrl,
       });
       if (groups.length > 1) setAvailableModels(groups); // >Auto means a provider answered
     } catch {
@@ -40,7 +42,14 @@ export function useModels({ stored, secretsReady, pushWarning }) {
     // No LLM lookup of unknown models here: it spent the same Gemini quota chat and
     // phone tasks need, on every launch. The benchmark ranking above is free; the
     // search-grounded estimate runs only from the Re-rank button.
-  }, [secretsReady, stored.geminiKey, stored.groqKey, stored.vertexSaJson]);
+  }, [
+    secretsReady,
+    stored.geminiKey,
+    stored.groqKey,
+    stored.vertexSaJson,
+    stored.customKey,
+    stored.customBaseUrl,
+  ]);
   useEffect(() => {
     // Data fetching in an effect is the intended use; the rule can't see that the
     // only setState in refreshModels runs after an await.
@@ -90,12 +99,19 @@ export function useModels({ stored, secretsReady, pushWarning }) {
       lines.push("⚠ Network unreachable");
     }
     // 2. AI keys — discovery doubles as a key-validity + reachability check.
-    if (stored.geminiKey || stored.groqKey || stored.vertexSaJson) {
+    if (
+      stored.geminiKey ||
+      stored.groqKey ||
+      stored.vertexSaJson ||
+      stored.customKey
+    ) {
       try {
         const groups = await discoverModels({
           gemini: stored.geminiKey,
           groq: stored.groqKey,
           vertexSaJson: stored.vertexSaJson,
+          customKey: stored.customKey,
+          customBaseUrl: stored.customBaseUrl,
         });
         const prov = groups.filter((g) => g.kind !== "auto" && g.kind !== "image");
         if (prov.length) {
@@ -111,7 +127,14 @@ export function useModels({ stored, secretsReady, pushWarning }) {
       lines.push("⚠ No API key yet — add one in Settings → API Keys.");
     }
     pushWarning(lines.join("   ·   "));
-  }, [stored.geminiKey, stored.groqKey, stored.vertexSaJson, pushWarning]);
+  }, [
+    stored.geminiKey,
+    stored.groqKey,
+    stored.vertexSaJson,
+    stored.customKey,
+    stored.customBaseUrl,
+    pushWarning,
+  ]);
 
   return { availableModels, routing, refreshModels, rerankModels, repairSetup };
 }

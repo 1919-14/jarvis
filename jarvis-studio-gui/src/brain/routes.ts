@@ -72,6 +72,7 @@ function planFor(cfg: BrainConfig, requestedClass: ChatModelClass | undefined): 
     providerScope: cfg.providerScope || "",
     autoModel: Boolean(cfg.autoModel),
     model: cfg.model || "",
+    customModel: cfg.customModel || "",
     autoSwitch: cfg.autoSwitchModels !== false,
     requestedClass: requestedClass ?? null,
   };

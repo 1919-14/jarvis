@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { summary } from "../modelRanker";
 import { checkKey, discoverModels } from "./models";
 
 /** Answers every request with `status`, recording the auth header it was sent. */
@@ -45,4 +46,36 @@ it("lists models with the first of several pasted keys, not the multi-line strin
   const auth = stubFetch(200, { data: [{ id: "openai/gpt-oss-20b" }] });
   await discoverModels({ groq: "gsk_first\ngsk_second" });
   expect(auth).toEqual(["Bearer gsk_first"]);
+});
+
+it("discovers Custom provider models from its own base URL and records them for routing", async () => {
+  const urls: string[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => {
+      urls.push(String(url));
+      return new Response(
+        JSON.stringify({
+          data: [
+            { id: "vendor/model-b" },
+            { id: "vendor/model-a" },
+            { id: "gpt-image-1" },
+            { id: "vendor/model-a" },
+            { id: "" },
+          ],
+        }),
+        { status: 200 },
+      );
+    }),
+  );
+  const groups = await discoverModels({
+    customKey: "ck_first\nck_second",
+    customBaseUrl: "https://gateway.example/openai/v1/",
+  });
+  expect(urls).toEqual(["https://gateway.example/openai/v1/models"]);
+  const group = groups.find((g) => g.label.startsWith("Custom"));
+  expect(group?.opts.map((o) => o.value)).toEqual(["vendor/model-a", "vendor/model-b"]);
+  const ranked = summary().models;
+  expect(ranked.some((m) => m.provider === "custom" && m.model === "vendor/model-a")).toBe(true);
+  expect(ranked.some((m) => m.provider === "custom" && m.model === "gpt-image-1")).toBe(false);
 });

@@ -25,6 +25,9 @@ export const GEMINI_DEFAULT = "gemini-3.6-flash";
 // flagship/mid-tier default there, confirmed callable on the same project's Vertex
 // global endpoint. The mobile app was stuck one generation behind on a stale pick.
 export const VERTEX_DEFAULT = "gemini-3.5-flash";
+/** Default base URL for the user's Custom (OpenAI-compatible) provider: TokenRouter.
+ *  A user can replace it with any gateway that speaks `/chat/completions`. */
+export const TOKENROUTER_BASE_URL = "https://api.tokenrouter.com/v1";
 
 export interface StoredKeys {
   geminiKey?: string;
@@ -34,9 +37,13 @@ export interface StoredKeys {
   nvidiaKey?: string;
   tavilyKey?: string;
   keenableKey?: string;
+  /** Custom OpenAI-compatible provider (TokenRouter, a gateway…). */
+  customKey?: string;
+  customBaseUrl?: string;
+  customModel?: string;
   model?: string;
   pinnedLocation?: string;
-  /** auto | vertex | gemini | groq | openrouter | nvidia | mistral */
+  /** auto | vertex | gemini | groq | openrouter | nvidia | mistral | custom */
   providerMode?: string;
   vertexSaJson?: string;
 }
@@ -93,6 +100,7 @@ export function resolveBrainConfig(stored: StoredKeys): BrainConfig {
     ["openrouter", stored.openrouterKey],
     ["mistral", stored.mistralKey],
     ["nvidia", stored.nvidiaKey],
+    ["custom", stored.customKey],
     ["tavily", stored.tavilyKey],
     ["keenable", stored.keenableKey],
   ] as const) {
@@ -109,6 +117,7 @@ export function resolveBrainConfig(stored: StoredKeys): BrainConfig {
       openrouter: Boolean(keys.openrouter),
       nvidia: Boolean(keys.nvidia),
       mistral: Boolean(keys.mistral),
+      custom: Boolean(keys.custom),
     },
     defaults: { gemini: GEMINI_DEFAULT, groq: GROQ_DEFAULT, vertex: VERTEX_DEFAULT },
   });
@@ -118,6 +127,8 @@ export function resolveBrainConfig(stored: StoredKeys): BrainConfig {
     autoModel: choice.autoModel,
     keys,
     pinnedLocation: stored.pinnedLocation || "",
+    customBaseUrl: (stored.customBaseUrl || "").trim() || TOKENROUTER_BASE_URL,
+    customModel: (stored.customModel || "").trim(),
   };
   if (choice.tier === "vertex") {
     cfg.vertexProject = vertexProject(stored.vertexSaJson);

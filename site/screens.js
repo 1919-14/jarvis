@@ -128,20 +128,50 @@ function orb(g, cx, cy, r, glow = 0.55, ring = 0) {
   if (ring > 0) {
     g.beginPath();
     g.arc(cx, cy, r + 7 * ring, 0, Math.PI * 2);
-    g.fillStyle = `rgba(70,217,234,${0.25 * ring})`;
+    g.fillStyle = `rgba(125,140,255,${0.25 * ring})`;
     g.fill();
   }
-  g.shadowColor = `rgba(70,217,234,${glow + 0.25 * ring})`;
+  g.shadowColor = `rgba(125,180,255,${glow + 0.25 * ring})`;
   g.shadowBlur = 14 + 12 * ring;
   const gr = g.createRadialGradient(cx - 0.3 * r, cy - 0.4 * r, 0, cx - 0.3 * r, cy - 0.4 * r, r * 1.75);
-  gr.addColorStop(0, "#c8fbff");
-  gr.addColorStop(0.35, "#34c6d8");
-  gr.addColorStop(0.75, "#0e5d6c");
-  gr.addColorStop(1, "#08323b");
+  gr.addColorStop(0, "#ecfdff");
+  gr.addColorStop(0.32, "#7ee7ff");
+  gr.addColorStop(0.66, "#60a5fa");
+  gr.addColorStop(1, "#8b6cf0");
   g.beginPath();
   g.arc(cx, cy, r, 0, Math.PI * 2);
   g.fillStyle = gr;
   g.fill();
+  if (r >= 12) {
+    // The same calm aurora face the app draws: brows, dot eyes, L nose, a small smile.
+    const u = r / 100;
+    g.shadowBlur = 0;
+    g.strokeStyle = "rgba(255,255,255,0.95)";
+    g.fillStyle = "rgba(255,255,255,0.95)";
+    g.lineWidth = Math.max(1.1, 4.5 * u);
+    g.lineCap = "round";
+    g.lineJoin = "round";
+    for (const [x, y] of [
+      [-28, -8],
+      [28, -8],
+    ]) {
+      g.beginPath();
+      g.arc(cx + x * u, cy + y * u, Math.max(0.9, 2.4 * u), 0, Math.PI * 2);
+      g.fill();
+    }
+    g.beginPath();
+    g.moveTo(cx - 32 * u, cy - 20 * u);
+    g.quadraticCurveTo(cx - 22 * u, cy - 30 * u, cx - 13 * u, cy - 25 * u);
+    g.moveTo(cx + 13 * u, cy - 25 * u);
+    g.quadraticCurveTo(cx + 22 * u, cy - 30 * u, cx + 32 * u, cy - 20 * u);
+    g.moveTo(cx, cy - 12 * u);
+    g.lineTo(cx, cy + 12 * u);
+    g.quadraticCurveTo(cx, cy + 17 * u, cx + 6 * u, cy + 17 * u);
+    g.lineTo(cx + 12 * u, cy + 17 * u);
+    g.moveTo(cx - 15 * u, cy + 38 * u);
+    g.quadraticCurveTo(cx, cy + 42 * u, cx + 15 * u, cy + 38 * u);
+    g.stroke();
+  }
   g.restore();
 }
 function spinner(g, cx, cy) {
@@ -215,7 +245,8 @@ const APPS = {
       [0, "#0d1a20"],
       [0.7, "#050709"],
     ]);
-    // the sphere sits at (150, 177): set.js draws it
+    // The aurora head sits at (150, 182), with the greeting and starters below it.
+    orb(g, 150, 182, 56, 0.55);
     let a = o("hero.greet", on(d, 0, 2));
     if (a > 0) {
       g.globalAlpha = a;
@@ -845,7 +876,7 @@ function drawTV(g, st) {
     g.restore();
     box(g, 60, 687, 1176, 5, 3, "rgba(255,255,255,0.3)");
     const prog = 0.02 + 0.58 * Math.min(1, STILL ? 1 : e / 40000);
-    box(g, 60, 687, 1176 * prog, 5, 3, "#ff4f12");
+    box(g, 60, 687, 1176 * prog, 5, 3, "#22d3ee");
   }
   g.globalAlpha = 1;
 }

@@ -16,7 +16,15 @@ Paths below are relative to `jarvis-studio-gui/`. "Plugin" means
 - PC pairing uses device keys, not a shared bearer token. The original audit's Critical
   findings are closed.
 - Provider secrets are encrypted under an Android Keystore key. Release builds are not
-  debuggable and have backups off.
+  debuggable and have backups off. The Custom provider's key (`customKey`) is stored the
+  same way; its base URL and model id are non-secret app config. The key is sent only as
+  `Authorization: Bearer <key>` to the user's configured base URL; Rust
+  `providers.custom_chat_url` / `providers.custom_models_url` reject anything that isn't
+  http(s) or that carries userinfo, a query, a fragment or whitespace, so the URL can't
+  smuggle the key into a query string or another host. Plain `http://` base URLs (local
+  gateways) are allowed, so a key sent over one travels unencrypted; that is the user's
+  choice. The Custom provider is left out of the native background plan (`ModelPlan.kt`),
+  whose hosts are a fixed allowlist. Built and unit-tested, not yet run on a phone.
 - The main remaining weaknesses: approvals that trust the WebView (N4), risk tiers that rest
   on the models' own declarations wherever the English word checks can't read (N5), and
   untrusted text that can still reach a turn with the full tool set (M1).
@@ -596,7 +604,7 @@ is shown as text. `ResponseRenderer.test.jsx` checks that a `\href{javascript:â€
 
 | Data | Goes to |
 |---|---|
-| Chat messages and tool results; screen text and screenshots during phone tasks | The configured model providers (Gemini or Vertex, Groq, and optionally OpenRouter, Mistral, NVIDIA). Their terms apply |
+| Chat messages and tool results; screen text and screenshots during phone tasks | The configured model providers (Gemini or Vertex, Groq, the Custom provider at the base URL the user set, and optionally OpenRouter, Mistral, NVIDIA). Their terms apply |
 | Audio after a wake (up to 3 s before it plus the command), whether or not the wake proves false; push-to-talk audio | Groq Whisper, with Vertex Chirp as fallback |
 | Search queries | Gemini grounding; Tavily, then Keenable, as fallbacks when a key is set. Keenable logs search requests (the query, the results, the phone's IP) under its default data policy, with no fixed retention period, and its business terms may allow using request content to improve and train its products; only an Enterprise zero-data-retention agreement differs (https://docs.keenable.ai/data-privacy, https://docs.keenable.ai/security). |
 | Location and place queries | Weather, geocoding, routing and IP-location services listed in `capabilities/default.json` |
@@ -608,4 +616,4 @@ is shown as text. `ResponseRenderer.test.jsx` checks that a `\href{javascript:â€
 | Telegram commands and their answers | Telegram (`api.telegram.org`), and the allowed account |
 | The overnight digest prompt (the user's recent messages and remembered facts) | The configured model providers, as by day |
 
-A provider with no key configured receives nothing.
+A provider with no key configured receives nothing. A Custom provider key goes only to the origin of the base URL the user entered in Settings (see Current status).

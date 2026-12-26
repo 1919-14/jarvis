@@ -249,7 +249,9 @@ function draw(now, dt) {
     amb: 0.3 + 0.35 * (1 - nightK) + 0.3 * litK,
     key: 0.16 + 0.34 * (1 - nightK) + 0.35 * litK,
     lit: litK,
-    sphere: { a: screens.heroWeight(now), R: 67.5 * (1 + level), rot: still ? 0.6 : now / 9000 },
+    // The phone's home now draws the aurora head in 2D (screens.js); the old point
+    // sphere stays off so the two never overlap.
+    sphere: { a: 0, R: 67.5 * (1 + level), rot: still ? 0.6 : now / 9000 },
   });
 }
 

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import StateMessage from "./StateMessage";
+import Icon from "./Icon";
 import ModalPanel from "./ModalPanel";
 import { stepIcon } from "../hooks/agentActivity";
 import { ACTIVE_TASK_STATES, TERMINAL_TASK_STATES } from "../hooks/taskCenter";
@@ -354,14 +355,18 @@ export default function AgentActivity({
                           key={item.receiptKey || index}
                           className={`activity-step${item.ok === false ? " activity-step--fail" : ""}`}
                         >
-                          <span className="activity-step-ico">{stepIcon(item)}</span>
+                          <span className="activity-step-ico">
+                            <Icon name={stepIcon(item)} size={14} />
+                          </span>
                           <span className="activity-step-txt">{item.line}</span>
                         </div>
                       ),
                     )}
                     {ACTIVE_TASK_STATES.has(task.status) && (
                       <div className="activity-step activity-step--live">
-                        <span className="activity-step-ico">⏳</span>
+                        <span className="activity-step-ico">
+                          <Icon name="hourglass" size={14} />
+                        </span>
                         <span className="activity-step-txt">
                           {task.status === "verifying"
                             ? "Checking the result…"

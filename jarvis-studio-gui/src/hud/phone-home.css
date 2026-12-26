@@ -31,9 +31,27 @@
   padding: 28px 0 18px;
   transition: opacity 0.4s ease;
 }
-/* While JARVIS listens, the screen steps back and the bar's glow is the only thing lit. */
-.ph--hushed {
+/* The hero is the aurora head; the rest of the phone home steps back for a voice turn. */
+.ph-head {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  padding: 8px 0 18px;
+}
+.ph-head .orb {
+  --orb: clamp(164px, 27vh, 228px);
+  cursor: default;
+}
+.ph > * {
+  transition: opacity 0.4s ease;
+}
+/* While JARVIS listens, the head stays lit (its ripples play) and the rest of the screen
+   steps back so the bar's glow and the face are the only things lit. */
+.ph--hushed > :not(.ph-head) {
   opacity: 0.32;
+}
+.ph--hushed .ph-head {
+  opacity: 1;
 }
 
 .ph-hello {

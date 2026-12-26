@@ -3,6 +3,40 @@
 Checks waiting for a real device. When one is done, record the result in [STATUS.md](STATUS.md) and
 delete it from this list.
 
+## 3.2.1: Custom provider, aurora head and theme (added 2026-12-26)
+
+Built and unit/render-tested; the headless-Chrome visual pass checked the layout, not a phone.
+
+- [ ] **Custom provider live reply.** Settings ▸ API Keys ▸ Custom provider (TokenRouter / OpenAI-compatible):
+  paste a TokenRouter key (or any OpenAI-compatible endpoint key), Base URL `https://api.tokenrouter.com/v1`,
+  save. Pick a model under Settings ▸ Intelligence (or type one in the Custom model field), then send "what is
+  2+2": the reply arrives and the model picker shows "Custom (OpenAI-compatible)" in Auto. The key is in Keystore
+  (`customKey`), not logcat; `Authorization: Bearer` goes only to that base URL.
+- [ ] **Base URL validation.** A non-http(s) URL, one with `?query`, `user:pass@` or whitespace is refused with a
+  clear message and sends nothing. A bare origin (`https://api.tokenrouter.com`) and a full `…/chat/completions`
+  URL both work. Switching Provider away from Custom keeps the saved Custom base URL, model and key.
+- [ ] **Custom discovery and fallback.** After saving the key, `/models` fills the Custom group; offline, the typed
+  custom model still shows. Provider Custom + Auto uses the saved Custom model first; a pinned Custom model uses
+  it. With fallback on and Custom failing, another provider answers. Closed-app routes (routine briefing, digest,
+  background turn) skip Custom and never send the custom key (`ModelPlan`).
+- [ ] **Aurora head layout.** Phone home shows the aurora head above the greeting at 360×800 and 390×844; no overlap
+  with the greeting or bottom bar, and the composer talk button is the small aurora head. At 320×640 the home may
+  scroll its column: check nothing is clipped or unreachable.
+- [ ] **Speaking mouth.** With TTS on, ask "what time is it": the mouth opens/closes only while JARVIS is actually
+  speaking (`poll_speaking` true) and rests otherwise. Listening shows ripples and dims the rest of the home;
+  thinking shows the thin arc. With reduced motion on, the head stays still.
+- [ ] **Chat stage and hero.** New chat (0 messages) shows the large aurora head on the off-white stage
+  ("Standing by, sir."); sending a message replaces it with the conversation. Code blocks stay dark, cards, fields
+  and buttons are readable, and New chat returns to the hero. Check dark system bars/keyboard against the
+  off-white sheet.
+- [ ] **Theme and icons.** Home, chat, Settings and menu show the refreshed cyan theme with no leftover orange or
+  purple-gradient look; activity rows, action cards, browser/control overlays, weather cards, Blip's note and the
+  approval paperclip show vector icons with no missing glyphs. TalkBack reads their labels.
+- [ ] **Performance.** On the real WebView the CSS aurora animates smoothly on the home (and the 3D background on
+  desktop still gets its WebGL context); the app stays responsive while speaking.
+- [ ] **Site and screenshots.** Open https://1919-14.github.io/jarvis/ on a phone: hero fits with no horizontal
+  scroll, the tour plays, Home shows the aurora phone, links work; root `screenshot-*.png` match the app.
+
 ## Fixes after the 2026-12-17 device run (added 2026-12-17)
 
 Branch `claude/device-run-fixes`. Unit and replay tests pass; these need a person (a send, a phone task or the lock).
@@ -1247,12 +1281,11 @@ phone yet; the Vitest suites ran against it.
 
 ## The 3D background and the WebGL orb (added 2026-11-30)
 
-3D is the default background (`hud/Depth.jsx`); the orb is a shader (`hud/Orb.jsx`).
+3D is the desktop background (`hud/Depth.jsx`). On the phone the home no longer mounts `Depth` (3.2.1); the orb is
+the CSS/SVG aurora head (`hud/Orb.jsx` + `orb.css`) — its checks are in the 3.2.1 section above. The old orb bullet
+below is superseded; the background/tilt/scroll/battery checks still apply where `Depth` is mounted.
 
-- [ ] **The orb.** On setup's first screen and on the bar: a glass sphere with veins moving inside, not the old
-  flat ball. Talk: the veins speed up and brighten; while it speaks the sphere pulses. Type a few words and clear
-  them ten times (the orb remounts each time): the background keeps moving.
-
+- [x] **The orb (superseded 3.2.1).** Was a WebGL shader; now the aurora head (see 3.2.1 checks).
 - [ ] **Tilt.** Hold the phone still, then tilt it left/right and forward/back: the sphere and dust swing with it
   and settle back within a couple of seconds of holding a new angle.
 - [ ] **Status.** Tap the orb: the sphere comes closer and ripples while listening; dust speeds up while thinking.

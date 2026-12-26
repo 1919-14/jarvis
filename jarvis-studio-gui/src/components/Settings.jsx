@@ -8,6 +8,7 @@ import {
   requestNotificationAccess,
 } from "../brain/platform";
 import { modelClassFor } from "../brain/modelPolicy";
+import { TOKENROUTER_BASE_URL } from "../brain/resolveConfig";
 import * as quota from "../brain/quota";
 import { normalizeWakeSensitivity } from "../brain/platform/wakeword";
 import {
@@ -83,6 +84,7 @@ const PROVIDER_NAME = {
   openrouter: "OpenRouter",
   nvidia: "NVIDIA NIM",
   mistral: "Mistral",
+  custom: "Custom (TokenRouter)",
   offline: "Offline",
 };
 
@@ -436,6 +438,11 @@ export default function Settings({
   const [openrouterKey, setOpenrouterKey] = useState("");
   const [mistralKey, setMistralKey] = useState("");
   const [nvidiaKey, setNvidiaKey] = useState("");
+  const [customKey, setCustomKey] = useState("");
+  const [customBaseUrl, setCustomBaseUrl] = useState(
+    sysInfo.custom_base_url || TOKENROUTER_BASE_URL,
+  );
+  const [customModelInput, setCustomModelInput] = useState(sysInfo.custom_model || "");
   const [tavilyKey, setTavilyKey] = useState("");
   const [keenableKey, setKeenableKey] = useState("");
   const [elevenKey, setElevenKey] = useState("");
@@ -544,6 +551,11 @@ export default function Settings({
       cfg.bg_answer = bgAnswer;
       if (telegramToken.trim()) cfg.telegram_bot_token = telegramToken.trim();
     }
+    // Custom provider: base URL, saved model and key are shared by both shells.
+    cfg.custom_base_url = customBaseUrl.trim() || TOKENROUTER_BASE_URL;
+    if (providerMode === "custom" && chatModel !== "auto") cfg.custom_model = chatModel;
+    else if (customModelInput.trim()) cfg.custom_model = customModelInput.trim();
+    else cfg.custom_model = "";
     // Offline-only fields — sent just for the offline edition so switching modes
     // doesn't trigger needless model re-discovery.
     if (providerMode === "offline") {
@@ -557,6 +569,7 @@ export default function Settings({
     if (openrouterKey.trim()) cfg.openrouter_api_key = openrouterKey.trim();
     if (mistralKey.trim()) cfg.mistral_api_key = mistralKey.trim();
     if (nvidiaKey.trim()) cfg.nvidia_api_key = nvidiaKey.trim();
+    if (customKey.trim()) cfg.custom_api_key = customKey.trim();
     if (tavilyKey.trim()) cfg.tavily_api_key = tavilyKey.trim();
     if (keenableKey.trim()) cfg.keenable_api_key = keenableKey.trim();
     if (elevenKey.trim()) cfg.elevenlabs_api_key = elevenKey.trim();
@@ -607,6 +620,7 @@ export default function Settings({
           >
             <option value="vertex">Vertex AI — Gemini on your Google Cloud credits</option>
             <option value="gemini">Gemini API key — with Groq as fallback</option>
+            <option value="custom">Custom provider — TokenRouter or any OpenAI-compatible API</option>
             <option value="offline">Offline — a local Ollama model, no cloud</option>
           </select>
           {providerMode === "vertex" &&
@@ -626,6 +640,33 @@ export default function Settings({
               <Warn>Add a Gemini key in API keys.</Warn>
             ))}
         </Field>
+        {providerMode === "custom" && (
+          <>
+            <Field label="Base URL" hint="The app adds /chat/completions and /models.">
+              <input
+                type="url"
+                className="sp-input sp-mono"
+                value={customBaseUrl}
+                onChange={(e) => setCustomBaseUrl(e.target.value)}
+                placeholder={TOKENROUTER_BASE_URL}
+                autoComplete="off"
+                spellCheck={false}
+              />
+            </Field>
+            <Field label="Custom model" hint="Used when the chat model is Auto.">
+              <input
+                type="text"
+                className="sp-input sp-mono"
+                value={customModelInput}
+                onChange={(e) => setCustomModelInput(e.target.value)}
+                placeholder="Model id exactly as the provider lists it"
+                autoComplete="off"
+                spellCheck={false}
+              />
+            </Field>
+            {!sysInfo.has_custom_key && <Warn>Add a Custom provider API key in API keys.</Warn>}
+          </>
+        )}
         {providerMode === "offline" && (
           <>
             <Field
@@ -742,8 +783,10 @@ export default function Settings({
   // the model list is exactly what those keys reach (sysInfo.reachable_models). An
   // option's value carries its provider ("groq::llama-…"): the same id can be
   // served by two providers, and picking a model picks its provider too.
-  const keyedProviders = ["gemini", "vertex", "groq", "openrouter", "nvidia", "mistral"].filter(
-    (p) => (p === "vertex" ? sysInfo.has_vertex_sa : sysInfo[`has_${p}_key`]),
+  const keyedProviders = ["gemini", "vertex", "groq", "openrouter", "nvidia", "mistral", "custom"].filter(
+    (p) =>
+      p === "custom" ||
+      (p === "vertex" ? sysInfo.has_vertex_sa : sysInfo[`has_${p}_key`]),
   );
   const reachable = (sysInfo.reachable_models || []).filter(
     (g) => providerMode === "auto" || g.provider === providerMode,
@@ -939,6 +982,65 @@ export default function Settings({
           </div>
         </Group>
       )}
+      <Group title="Custom provider (TokenRouter / OpenAI-compatible)">
+          <div className="sp-field">
+            <div className="sp-desc">
+              Point JARVIS at TokenRouter or any OpenAI-compatible chat API. The key is stored on
+              this device; base URL and model stay in the app config.
+            </div>
+          </div>
+          {IS_MOBILE && (
+            <div className="sp-field">
+              <label className="sp-label" htmlFor="custom-base-url">
+                Base URL
+              </label>
+              <input
+                id="custom-base-url"
+                className="sp-input sp-mono"
+                type="url"
+                value={customBaseUrl}
+                onChange={(e) => setCustomBaseUrl(e.target.value)}
+                placeholder={TOKENROUTER_BASE_URL}
+                autoComplete="off"
+                spellCheck={false}
+              />
+              <div className="sp-desc">
+                e.g. {TOKENROUTER_BASE_URL} or https://your-gateway/v1. The app adds
+                /chat/completions and /models.
+              </div>
+            </div>
+          )}
+          {IS_MOBILE && (
+            <div className="sp-field">
+              <label className="sp-label" htmlFor="custom-model">
+                Model
+              </label>
+              <input
+                id="custom-model"
+                className="sp-input sp-mono"
+                value={customModelInput}
+                onChange={(e) => setCustomModelInput(e.target.value)}
+                placeholder="Model id exactly as the provider lists it"
+                autoComplete="off"
+                spellCheck={false}
+              />
+              <div className="sp-desc">
+                Used when the provider is Custom and chat model is Auto, or pick the model from the
+                dropdown after the key is saved.
+              </div>
+            </div>
+          )}
+          <KeyField
+            label="API key"
+            configured={sysInfo.has_custom_key}
+            note="Sent as Authorization: Bearer <key> to the base URL above."
+            value={customKey}
+            onChange={setCustomKey}
+            placeholder="Custom provider API key"
+            removeName="custom_api_key"
+            onSave={onSave}
+          />
+        </Group>
       {IS_MOBILE && (
         <Group title="Extra free providers">
           {[
@@ -1748,6 +1850,7 @@ export default function Settings({
         "openrouter_key",
         "nvidia_key",
         "mistral_key",
+        "custom_key",
         "tavily_key",
         "keenable_key",
       ]
@@ -1765,7 +1868,7 @@ export default function Settings({
         title: "Intelligence",
         icon: "spark",
         desc: "Where JARVIS thinks, and with which model.",
-        words: "model provider llm vertex gemini groq auto level",
+        words: "model provider llm vertex gemini groq auto level custom tokenrouter openai-compatible",
         value: model !== "auto" ? model : PROVIDER_NAME[providerMode] || providerMode,
         tone: "on",
         body: modelsPage,

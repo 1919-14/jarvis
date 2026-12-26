@@ -15,7 +15,7 @@ describe("agent activity steps", () => {
     expect(steps.map((s) => s.step)).toEqual(["plan", "tap", "type", undefined]);
     // A failed step is ✕ whatever it was; a line with no code is a plain dot, even when
     // its words name an action ("clicked").
-    expect(steps.map(stepIcon)).toEqual(["🧭", "🖱", "✕", "•"]);
+    expect(steps.map(stepIcon)).toEqual(["compass", "cursor", "close", "dot"]);
   });
 
   it("keeps a phone task's plan as its steps, the latest replacing the last", () => {

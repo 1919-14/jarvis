@@ -93,6 +93,20 @@ describe("Provider scope", () => {
     expect(routes[0]?.model).toBe("qwen/qwen3.8-27b:free");
   });
 
+  it("a custom provider keeps its saved model inside its own scope", () => {
+    const routes = routesFor(
+      both({
+        tier: "gemini",
+        keys: { custom: ["ck"], groq: ["g"] },
+        providerScope: "custom",
+        customModel: "vendor/model-x",
+        autoSwitchModels: false,
+      }),
+      "smart",
+    );
+    expect(routes.map((r) => [r.provider, r.model])).toEqual([["custom", "vendor/model-x"]]);
+  });
+
   it("Auto on Auto ignores the fallback switch — there is no choice to pin", () => {
     const p = providers(both({ providerScope: "auto", autoSwitchModels: false }));
     expect(p).toEqual(expect.arrayContaining(["groq", "gemini", "openrouter"]));
