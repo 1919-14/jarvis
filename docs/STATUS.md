@@ -1,6 +1,6 @@
 # Status
 
-Current state of the app: **3.2.1** (Android build 3020100, minSdk 24, targetSdk 36). Last reviewed against the
+Current state of the app: **3.2.2** (Android build 3020200, minSdk 24, targetSdk 36). Last reviewed against the
 code 2026-11-28 (last code commit 2026-11-08); entries dated later were added with their change. History is in git.
 
 - **Live**: run on a real device and confirmed, with the date. Nothing here was re-run for this review, and a later
@@ -9,6 +9,18 @@ code 2026-11-28 (last code commit 2026-11-08); entries dated later were added wi
 - **Open**: known bug, limit or missing check.
 
 Test hardware: Samsung SM-E156B (Android 16, no SIM), a paired Windows PC, a Sony KD-55X8500D (Android TV 8.0).
+
+**Release 3.2.2 (2026-12-26).** Reasoning models (DeepSeek on the Custom provider, and any
+OpenAI-compatible endpoint returning `reasoning_content`/`reasoning` or inline think tags)
+now stream their chain of thought into a collapsible **Thinking / Reasoning** panel above
+the reply in chat; it auto-opens while thinking, folds once the answer starts, can be
+reopened, is saved with the chat and is never spoken or sent back as history. Custom
+provider gains a **Reasoning effort** dropdown (Off / Low / Medium / High; High by default
+for DeepSeek, Off auto for plain chat models), applied both to chat and the native phone
+operator. Gemini thought parts are captured as reasoning too. Built and covered by unit
+tests; **not yet run on a phone** — device checks are in [TESTS-NEEDED.md](TESTS-NEEDED.md).
+The GitHub release is the `app3.2.2` debug arm64 build. Checks run 2026-12-26 are at the
+bottom of this file.
 
 **Release 3.2.1 (2026-12-26).** A Custom (OpenAI-compatible) provider (TokenRouter by default), the aurora head
 whose mouth moves while JARVIS speaks, a clean off-white chat stage, the refreshed cyan sci-fi theme with
@@ -1372,6 +1384,11 @@ reboot recovery, data retention, Android 7/8) is pending.
   Ecosystem Health and the foundation preview are built, not device-verified.
 
 Security findings and fix status: [SECURITY.md](SECURITY.md).
+
+**Checks, run 2026-12-26** (release 3.2.2: streamed reasoning panel, Custom reasoning effort): `npm test` 2005
+passed, 16 skipped (175 files passed, 1 skipped); typecheck, lint and web build clean. Rust core: `cargo test`
+576 passed; `cargo fmt --check` and clippy (`--all-targets` and `--target wasm32-unknown-unknown`) clean. No
+phone/emulator run; device checks are in [TESTS-NEEDED.md](TESTS-NEEDED.md).
 
 **Checks, run 2026-12-26** (release 3.2.1: Custom provider, aurora head, theme/icons, site): `npm test` 1995
 passed, 16 skipped (174 files passed, 1 skipped); typecheck, lint and web build clean; contracts 10 + 15 + 27

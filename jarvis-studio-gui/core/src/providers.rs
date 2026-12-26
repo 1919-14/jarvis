@@ -48,6 +48,9 @@ pub(crate) fn dispatch(name: &str, args: Value) -> Result<Value, CoreError> {
         ),
         "custom_chat_url" => run(args, |(base,): (String,)| openai::custom_chat_url(&base)),
         "custom_models_url" => run(args, |(base,): (String,)| openai::custom_models_url(&base)),
+        "custom_reasoning_effort" => run(args, |(configured, model): (String, String)| {
+            openai::custom_reasoning_effort(&configured, &model)
+        }),
         "words_instead_of_call" => run(args, |(detail,): (String,)| {
             openai::words_instead_of_call(&detail)
         }),
@@ -150,6 +153,20 @@ mod tests {
                 json!(["https://proxy.example/openai/v1/chat/completions"])
             ),
             Ok(json!("https://proxy.example/openai/v1/chat/completions"))
+        );
+        assert_eq!(
+            call(
+                "providers.custom_reasoning_effort",
+                json!(["", "deepseek/deepseek-v4.1-flash-1214-free"])
+            ),
+            Ok(json!("high"))
+        );
+        assert_eq!(
+            call(
+                "providers.custom_reasoning_effort",
+                json!(["off", "llama-3.3"])
+            ),
+            Ok(json!(null))
         );
         assert_eq!(
             call("providers.custom_chat_url", json!(["http://"])),

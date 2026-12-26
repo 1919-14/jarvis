@@ -172,6 +172,33 @@ it("shows an outside request in the chat but keeps it and its reply out of model
   expect(await harness.memory.recentTurns()).toEqual([]);
 });
 
+it("streams reasoning into its own field, persists it for restore, and never sends it back to the model", async () => {
+  const h = await setup();
+  let chat;
+  await act(async () => {
+    chat = await h.api.begin("Think");
+  });
+  await act(async () => {
+    chat.request.onReasoning("I should ");
+    chat.request.onReasoning("check.");
+  });
+  const live = h.api.messages.find((m) => m.id === chat.request.replyId);
+  expect(live.text).toBe("");
+  expect(live.reasoning).toBe("I should check.");
+  await act(async () => {
+    chat.request.onReasoningFinal("I should think and check.");
+    await chat.finish("The answer.");
+  });
+  const done = h.api.messages.find((m) => m.id === chat.request.replyId);
+  expect(done.text).toBe("The answer.");
+  expect(done.reasoning).toBe("I should think and check.");
+  const turns = await h.memory.recentChatTurns();
+  expect(turns[1].reasoning).toBe("I should think and check.");
+  expect((await h.memory.recentTurns())[1]).not.toHaveProperty("reasoning");
+  expect(h.api.restore(turns)[1].reasoning).toBe("I should think and check.");
+  await act(async () => h.view.unmount());
+});
+
 it("shows a coded stop's own words and keeps every other error generic", () => {
   const stopped = new StoppedError("no_provider", "Set up an AI provider before continuing.");
   expect(publicChatError(stopped)).toBe("Set up an AI provider before continuing.");

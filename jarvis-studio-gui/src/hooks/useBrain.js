@@ -356,6 +356,7 @@ export function useBrain() {
       has_custom_key: Boolean(stored.customKey),
       custom_base_url: stored.customBaseUrl || "",
       custom_model: stored.customModel || "",
+      custom_reasoning_effort: stored.customReasoningEffort || "high",
       has_tavily_key: Boolean(stored.tavilyKey),
       has_keenable_key: Boolean(stored.keenableKey),
       storage_dir: "device",

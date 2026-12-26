@@ -1144,6 +1144,46 @@ function AgentMessage({ m }) {
   );
 }
 
+// Reasoning models (DeepSeek, Gemini thinking, …) stream their chain of thought
+// separately from the answer. Port of the desktop ThinkingBlock: it sits above the reply
+// in a collapsible panel, auto-opens while thinking, folds away once the answer starts,
+// and can be reopened with a tap. It is never spoken aloud.
+function ThinkingBlock({ text, streaming, hasAnswer }) {
+  const ref = useRef(null);
+  const touched = useRef(false);
+  const words = text.trim() ? text.trim().split(/\s+/).length : 0;
+  const live = streaming && !hasAnswer;
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || touched.current) return;
+    el.open = !hasAnswer;
+  }, [hasAnswer]);
+
+  const onToggle = (e) => {
+    if (e.nativeEvent?.isTrusted) touched.current = true;
+  };
+
+  return (
+    <details
+      ref={ref}
+      className={`cv-think${live ? " cv-think--live" : ""}`}
+      onToggle={onToggle}
+    >
+      <summary className="cv-think-hd">
+        <span className="cv-think-dot" aria-hidden="true" />
+        <Icon name="memory" size={14} />
+        <span className="cv-think-title">{live ? "Thinking…" : "Reasoning"}</span>
+        <span className="cv-think-meta">
+          {words} word{words === 1 ? "" : "s"}
+        </span>
+        <Icon name="chevDown" size={14} className="cv-think-chev" />
+      </summary>
+      <div className="cv-think-body">{text}</div>
+    </details>
+  );
+}
+
 const ChatMessage = memo(function ChatMessage({
   m,
   pos = "start",
@@ -1154,7 +1194,7 @@ const ChatMessage = memo(function ChatMessage({
   onStopTask,
 }) {
   if (m.role === "agents") return <AgentMessage m={m} />;
-  if (m.streaming && !m.text && !m.toolActivity?.length) return null;
+  if (m.streaming && !m.text && !m.toolActivity?.length && !m.reasoning) return null;
   const user = m.role === "user";
   return (
     <div className={`cv-msg cv-msg--${user ? "user" : "jarvis"} cv-msg--${pos}`}>
@@ -1164,6 +1204,13 @@ const ChatMessage = memo(function ChatMessage({
           <Orb variant="dot" status={m.streaming ? "working" : "idle"} />
           JARVIS
         </div>
+      )}
+      {!user && m.reasoning && (
+        <ThinkingBlock
+          text={m.reasoning}
+          streaming={!!m.streaming}
+          hasAnswer={!!(m.text || "").trim()}
+        />
       )}
       <div className={`cv-bubble${m.streaming ? " cv-bubble--live" : ""}`}>
         {user ? (
@@ -1693,7 +1740,7 @@ export function ChatOverlay({
             </div>
           </div>
         )}
-        {status === "thinking" && (
+        {status === "thinking" && !messages.at(-1)?.reasoning && (
           <div
             className={`cv-msg cv-msg--jarvis ${messages.at(-1)?.role === "jarvis" ? "cv-msg--cont" : "cv-msg--start"}`}
           >

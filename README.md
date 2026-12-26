@@ -5,14 +5,14 @@
 
 JARVIS is a voice assistant for Android that can open your apps, handle stuff on your paired Windows PC, dig up answers with sources, build you pages and documents, and actually remember things about you. Say **"Hey Jarvis"**, type something, or pull it up over whatever app you're in. Your call.
 
-**New in 3.2.1:** pick **Custom provider** in Settings to run JARVIS on [TokenRouter](https://tokenrouter.com/) or any OpenAI-compatible endpoint with your own base URL, model and key. JARVIS now has a face: a floating aurora-lit head (cyan, violet and soft-blue light with a clean white vector face) whose mouth moves while it reads a reply, on a clean off-white chat stage. The app gets a refreshed cyan sci-fi theme with Lucide-style icons, and the project site is redesigned. Plus everything from 3.2: routines that run while JARVIS is closed, Blip, Missions, "What did I miss?", Telegram, casting, earbuds and your own MCP tools.
+**New in 3.2.2:** Reasoning models stream their chain of thought into a collapsible **Thinking / Reasoning** panel in chat — live, saved with the chat, never spoken — and **Custom provider** gets a **Reasoning effort** dropdown (Off / Low / Medium / High, High by default for DeepSeek). Plus everything from 3.2.1: Custom provider (TokenRouter or any OpenAI-compatible API), the aurora head, the clean off-white chat stage, the refreshed cyan theme with vector icons, and the redesigned project site.
 
 There's an ecosystem foundation preview that adds Health and private diagnostics. It's off until you flip it on in Settings → Advanced → Ecosystem Health → Foundation preview. Nothing about your current setup changes, and the [later ecosystem milestones](docs/ECOSYSTEM-PLAN.md) are still waiting on the recorded [live acceptance gate](docs/acceptance/FOUNDATION.md).
 
 **[Download for Android](https://github.com/1919-14/jarvis/releases/latest)**
 · [Website](https://1919-14.github.io/jarvis/)
 · [Get started](#get-started)
-· [What's new in 3.2.1](https://github.com/1919-14/jarvis/releases/tag/app3.2.1)
+· [What's new in 3.2.2](https://github.com/1919-14/jarvis/releases/tag/app3.2.2)
 · [Windows companion](https://github.com/1919-14/jarvis-windows)
 
 <p align="center">
@@ -121,7 +121,7 @@ Also in the box: weather, news, web search, places and directions, reminders, al
 
 ## Get started
 
-**Android 7.0+ · 64-bit ARM · Current release: v3.2.1**
+**Android 7.0+ · 64-bit ARM · Current release: v3.2.2**
 
 1. **[Grab the latest APK](https://github.com/1919-14/jarvis/releases/latest)** and install it on your phone.
 2. **Poke around without an AI key**, or **hook up a provider** during setup. Get a key from [Google AI Studio](https://aistudio.google.com/) or [Groq](https://console.groq.com/), use a Vertex AI service-account JSON file for Google Cloud, or pick **Custom provider** for TokenRouter or any OpenAI-compatible endpoint.

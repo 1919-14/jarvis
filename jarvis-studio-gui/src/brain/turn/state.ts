@@ -137,6 +137,8 @@ export interface TurnState {
   repeatStreak: RepeatStreak;
   /** The first `reply`'s `class` this turn (intentLog.ts): logged, never acted on. */
   intentClass?: string;
+  /** Reasoning/thinking text gathered across the turn's model rounds (never spoken). */
+  reasoning: string;
 }
 
 /** The start of `runTurnSteps`: everything its rounds share. */
@@ -202,6 +204,7 @@ export function newTurnState(
     progressSignatures: [],
     attempted: 0,
     repeatStreak: { key: "", count: 0 },
+    reasoning: "",
   };
 }
 

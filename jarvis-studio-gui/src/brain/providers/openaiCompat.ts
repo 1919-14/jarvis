@@ -13,11 +13,16 @@ import type { BrainConfig } from "../config";
 import type { ChatMessage, ToolCall, ToolDeclaration } from "../types";
 import { parseToolArguments } from "../tools/validation";
 import { toOpenAITools } from "../tools/registry";
-import { platformFetch } from "../tools/httpClient";
+import { openPlatformStream, platformFetch } from "../tools/httpClient";
 import { GROQ_DEFAULT, TOKENROUTER_BASE_URL } from "../resolveConfig";
 import { ProviderError, retryAfterMsFrom } from "../errorClass";
 import * as quota from "../quota";
 import { coreCall } from "../core";
+import {
+  ThinkTagFilter,
+  deltaReasoning,
+  splitInlineThinking,
+} from "./reasoning";
 import type { ChatOpts, LLMProvider, LLMReply, ProviderWire } from "./index";
 
 export interface CompatPreset {
@@ -171,6 +176,10 @@ export class OpenAICompatProvider implements LLMProvider {
   /** Where and how the native phone operator should POST for this route. */
   async wire(route: { model: string; keyIndex: number }): Promise<ProviderWire> {
     const model = this.model(route.model);
+    const reasoning =
+      this.name === "custom"
+        ? customReasoningEffort(this.cfg.customReasoningEffort, model)
+        : null;
     return {
       url: this.endpoint(),
       headers: { Authorization: `Bearer ${this.key(route.keyIndex)}` },
@@ -179,7 +188,8 @@ export class OpenAICompatProvider implements LLMProvider {
       maxTokensField: this.preset.maxTokensField,
       // The native operator turns thinking down as far as the model goes: "none" on Qwen 3,
       // "low" on gpt-oss (Rust decides; it used to send "low" to Qwen 3, which takes none|default).
-      ...withReasoningEffort(this.preset, model),
+      // The Custom provider sends its own saved reasoning level (High by default for DeepSeek).
+      ...(reasoning ? { reasoningEffort: reasoning } : withReasoningEffort(this.preset, model)),
     };
   }
 
@@ -198,6 +208,11 @@ export class OpenAICompatProvider implements LLMProvider {
       opts?.model || (this.name === "custom" ? this.cfg.customModel || this.cfg.model : this.cfg.model),
     );
     const url = this.endpoint();
+    // Reasoning models (DeepSeek and friends) stream their chain of thought separately
+    // from the answer. A chat turn passes onReasoning, so the request asks for SSE and
+    // forwards each reasoning delta as it arrives; other callers stay on one JSON body.
+    const onReasoning = opts?.onReasoning;
+    const streaming = typeof onReasoning === "function";
 
     const body = {
       model,
@@ -211,14 +226,20 @@ export class OpenAICompatProvider implements LLMProvider {
             tool_choice: (opts?.forceTool && this.preset.forceChoice) || "auto",
           }
         : {}),
+      ...(streaming ? { stream: true } : {}),
       // Cap generation for mechanical callers. Turn reasoning down too (for them, and
       // for a chat round's cap), but ONLY where the field is accepted — a plain llama
-      // 400s on an unknown param.
+      // 400s on an unknown param. The Custom provider sends its own saved level instead.
       ...(opts?.maxOutputTokens ? { [this.preset.maxTokensField]: opts.maxOutputTokens } : {}),
-      ...chatReasoningEffort(this.preset, model, opts),
+      ...chatReasoningEffort(
+        this.preset,
+        model,
+        opts,
+        this.name === "custom" ? this.cfg.customReasoningEffort || "" : undefined,
+      ),
     };
 
-    const res = await platformFetch(opts?.timeoutMs)(url, {
+    const init: RequestInit = {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -226,59 +247,193 @@ export class OpenAICompatProvider implements LLMProvider {
       },
       body: JSON.stringify(body),
       signal: opts?.signal,
-    });
+    };
+    let res: Response;
+    let done = () => {};
+    if (streaming) ({ res, done } = await openPlatformStream(url, init, opts?.timeoutMs ?? 30000));
+    else res = await platformFetch(opts?.timeoutMs)(url, init);
 
-    // Groq (and others that send x-ratelimit-* headers) report remaining quota on
-    // EVERY response, 200 included — that's what lets the next turn skip a spent
-    // route instead of spending a 429 to rediscover it.
-    const route: quota.Route = { provider: this.name, model, keyIndex };
-    quota.noteResponse(route, res.status, res.headers);
+    try {
+      // Groq (and others that send x-ratelimit-* headers) report remaining quota on
+      // EVERY response, 200 included — that's what lets the next turn skip a spent
+      // route instead of spending a 429 to rediscover it.
+      const route: quota.Route = { provider: this.name, model, keyIndex };
+      quota.noteResponse(route, res.status, res.headers);
 
-    if (!res.ok) {
-      const detail = await res.text();
-      const said = opts?.forceTool && res.status === 400 ? wordsInsteadOfCall(detail) : "";
-      if (said) {
-        quota.onSuccess(route);
-        return { text: said, toolCalls: [] };
+      if (!res.ok) {
+        const detail = await res.text();
+        const said = opts?.forceTool && res.status === 400 ? wordsInsteadOfCall(detail) : "";
+        if (said) {
+          quota.onSuccess(route);
+          return { text: said, toolCalls: [] };
+        }
+        throw new ProviderError(`${this.preset.label} ${res.status}`, {
+          status: res.status,
+          retryAfterMs: retryAfterMsFrom(res.headers, detail),
+          // Long enough for errorClass.limitWindow to see which quota window hit.
+          detail: detail.slice(0, 2_000),
+        });
       }
-      throw new ProviderError(`${this.preset.label} ${res.status}`, {
-        status: res.status,
-        retryAfterMs: retryAfterMsFrom(res.headers, detail),
-        // Long enough for errorClass.limitWindow to see which quota window hit.
-        detail: detail.slice(0, 2_000),
-      });
+
+      const contentType = res.headers.get("content-type") || "";
+      if (streaming && res.body && /text\/event-stream/i.test(contentType)) {
+        return await this.readStream(res, route, model, tools, opts);
+      }
+
+      const json = (await res.json()) as OpenAIJson | null;
+      const msg = json?.choices?.[0]?.message ?? {};
+      const rawContent = typeof msg.content === "string" ? msg.content : "";
+      // Inline think-tag blocks are reasoning too, never the spoken answer.
+      const [inlineThink, content] = splitInlineThinking(rawContent);
+      const reasoning = deltaReasoning(msg) + inlineThink;
+      const text = content.trim();
+      const toolCalls: ToolCall[] = (msg.tool_calls ?? []).map((tc) => ({
+        // An empty id is no id. Numbered per process, not per reply: every round's own
+        // `mistral-0` collided once a request's rounds were replayed together.
+        id: tc.id || `${this.name}-${callSeq++}`,
+        name: tc.function?.name ?? "",
+        ...parseToolArguments(tc.function?.arguments),
+        model,
+      }));
+      // A 200 with nothing in it is a failed call, not an answer: OpenRouter's free
+      // nemotron did this 3× in a row on 2026-09-23 and the reply would have been
+      // blank. As a 5xx the ladder benches the route briefly and tries the next one.
+      if (!text && !toolCalls.length) {
+        throw new ProviderError(`${this.preset.label} returned an empty reply`, {
+          status: 502,
+          detail: JSON.stringify(json ?? null).slice(0, 2_000),
+        });
+      }
+      // The call written out as the answer: nothing ran, and the markup would be spoken. A 400
+      // like Groq's own `tool_use_failed`: the ladder asks the next model and benches nothing.
+      // Without the model's words: a 400's detail also decides "no tool support" for good.
+      if (!toolCalls.length && tools.length && writtenCall(text, tools)) {
+        throw new ProviderError(`${this.preset.label} wrote its tool call out as text`, {
+          status: 400,
+          detail: '{"error":{"code":"tool_use_failed","message":"The call came back as text"}}',
+        });
+      }
+      quota.onSuccess(route);
+      // A server that answered JSON despite stream:true still shares its reasoning.
+      if (reasoning && onReasoning) safeOnReasoning(onReasoning, reasoning);
+      const cutOff = json?.choices?.[0]?.finish_reason === "length";
+      return {
+        text,
+        toolCalls,
+        ...(reasoning ? { reasoning } : {}),
+        ...(cutOff ? { cutOff } : {}),
+      };
+    } finally {
+      done();
     }
-    const json = (await res.json()) as {
-      choices?: Array<{
-        finish_reason?: string;
-        message?: {
-          content?: string | null;
-          tool_calls?: Array<{ id?: string; function?: { name?: string; arguments?: string } }>;
-        };
-      }>;
-    } | null;
-    const msg = json?.choices?.[0]?.message ?? {};
-    const toolCalls: ToolCall[] = (msg.tool_calls ?? []).map((tc) => ({
-      // An empty id is no id. Numbered per process, not per reply: every round's own
-      // `mistral-0` collided once a request's rounds were replayed together.
-      id: tc.id || `${this.name}-${callSeq++}`,
-      name: tc.function?.name ?? "",
-      ...parseToolArguments(tc.function?.arguments),
-      model,
-    }));
-    const text = (msg.content ?? "").trim();
-    // A 200 with nothing in it is a failed call, not an answer: OpenRouter's free
-    // nemotron did this 3× in a row on 2026-09-23 and the reply would have been
-    // blank. As a 5xx the ladder benches the route briefly and tries the next one.
+  }
+
+  /** Read one SSE stream: reasoning deltas go to onReasoning as they arrive, content and
+   *  streamed tool-call fragments are reassembled into one LLMReply. */
+  private async readStream(
+    res: Response,
+    route: quota.Route,
+    model: string,
+    tools: ToolDeclaration[],
+    opts?: ChatOpts,
+  ): Promise<LLMReply> {
+    const onReasoning = opts?.onReasoning;
+    const reader = res.body!.getReader();
+    const decoder = new TextDecoder();
+    const thinkFilter = new ThinkTagFilter();
+    let buffer = "";
+    let content = "";
+    let reasoning = "";
+    let finishReason: string | undefined;
+    const toolAcc = new Map<number, { id: string; name: string; args: string }>();
+    const emitReasoning = (chunk: string) => {
+      if (!chunk) return;
+      reasoning += chunk;
+      if (onReasoning) safeOnReasoning(onReasoning, chunk);
+    };
+    const consumeLine = (line: string): boolean => {
+      const trimmed = line.trim();
+      if (!trimmed || !trimmed.startsWith("data:")) return false;
+      const data = trimmed.slice(5).trim();
+      if (data === "[DONE]") return true;
+      let obj: OpenAIChunk;
+      try {
+        obj = JSON.parse(data) as OpenAIChunk;
+      } catch {
+        return false;
+      }
+      const choice = obj.choices?.[0];
+      const delta = (choice?.delta ?? choice?.message ?? {}) as OpenAIChunkMessage;
+      const rchunk = deltaReasoning(delta);
+      if (rchunk) emitReasoning(rchunk);
+      const raw = typeof delta.content === "string" ? delta.content : "";
+      if (raw) {
+        const [think, answer] = thinkFilter.feed(raw);
+        if (think) emitReasoning(think);
+        if (answer) content += answer;
+      }
+      if (Array.isArray(delta.tool_calls)) {
+        for (const tc of delta.tool_calls) {
+          const index = tc.index ?? 0;
+          const slot = toolAcc.get(index) ?? { id: "", name: "", args: "" };
+          if (tc.id) slot.id = tc.id;
+          if (tc.function?.name) slot.name += tc.function.name;
+          if (tc.function?.arguments) slot.args += tc.function.arguments;
+          toolAcc.set(index, slot);
+        }
+      }
+      if (choice?.finish_reason) finishReason = choice.finish_reason;
+      return false;
+    };
+    try {
+      let ended = false;
+      while (!ended) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        let nl: number;
+        while ((nl = buffer.indexOf("\n")) >= 0) {
+          const line = buffer.slice(0, nl).replace(/\r$/, "");
+          buffer = buffer.slice(nl + 1);
+          if (consumeLine(line)) {
+            ended = true;
+            break;
+          }
+        }
+      }
+      if (!ended) {
+        buffer += decoder.decode();
+        for (const line of buffer.split("\n")) {
+          if (consumeLine(line.replace(/\r$/, ""))) break;
+        }
+      }
+      const [thinkTail, contentTail] = thinkFilter.flush();
+      if (thinkTail) emitReasoning(thinkTail);
+      if (contentTail) content += contentTail;
+    } catch (err) {
+      if (opts?.signal?.aborted) throw err;
+      throw new ProviderError(`${this.preset.label} stream failed`, {
+        status: 502,
+        detail: String((err as Error)?.message ?? err).slice(0, 2_000),
+      });
+    } finally {
+      void reader.cancel().catch(() => {});
+    }
+    const toolCalls: ToolCall[] = [...toolAcc.entries()]
+      .sort((a, b) => a[0] - b[0])
+      .map(([, slot]) => ({
+        id: slot.id || `${this.name}-${callSeq++}`,
+        name: slot.name,
+        ...parseToolArguments(slot.args),
+        model,
+      }));
+    const text = content.trim();
     if (!text && !toolCalls.length) {
       throw new ProviderError(`${this.preset.label} returned an empty reply`, {
         status: 502,
-        detail: JSON.stringify(json ?? null).slice(0, 2_000),
+        detail: JSON.stringify({ reasoning: reasoning.slice(0, 500) }),
       });
     }
-    // The call written out as the answer: nothing ran, and the markup would be spoken. A 400
-    // like Groq's own `tool_use_failed`: the ladder asks the next model and benches nothing.
-    // Without the model's words: a 400's detail also decides "no tool support" for good.
     if (!toolCalls.length && tools.length && writtenCall(text, tools)) {
       throw new ProviderError(`${this.preset.label} wrote its tool call out as text`, {
         status: 400,
@@ -286,8 +441,44 @@ export class OpenAICompatProvider implements LLMProvider {
       });
     }
     quota.onSuccess(route);
-    const cutOff = json?.choices?.[0]?.finish_reason === "length";
-    return { text, toolCalls, ...(cutOff ? { cutOff } : {}) };
+    const cutOff = finishReason === "length";
+    return {
+      text,
+      toolCalls,
+      ...(reasoning ? { reasoning } : {}),
+      ...(cutOff ? { cutOff } : {}),
+    };
+  }
+}
+
+interface OpenAIChunkMessage {
+  content?: string | null;
+  tool_calls?: Array<{
+    index?: number;
+    id?: string;
+    function?: { name?: string; arguments?: string };
+  }>;
+  [key: string]: unknown;
+}
+
+interface OpenAIChunk {
+  choices?: Array<{
+    delta?: OpenAIChunkMessage;
+    message?: OpenAIChunkMessage;
+    finish_reason?: string;
+  }>;
+}
+
+interface OpenAIJson {
+  choices?: Array<{ finish_reason?: string; message?: OpenAIChunkMessage }>;
+}
+
+/** UI feedback must never break the reply it observes. */
+function safeOnReasoning(cb: (delta: string) => void, chunk: string): void {
+  try {
+    cb(chunk);
+  } catch {
+    /* Observer only. */
   }
 }
 
@@ -324,14 +515,20 @@ function withReasoningEffort(preset: CompatPreset, model: string): { reasoningEf
   return effort ? { reasoningEffort: effort } : {};
 }
 
-/** `reasoning_effort` for one chat call, as a body fragment: thinking off (mechanical
- *  callers) or a chat round's cap (gpt-oss, and Qwen 3 where documented). Rust:
- *  `openai::chat_reasoning_effort`. */
+/** `reasoning_effort` for one chat call, as a body fragment: the Custom provider's saved
+ * level (High by default for DeepSeek, Rust: `openai::custom_reasoning_effort`), or for
+ * Groq thinking off (mechanical callers) / a chat round's cap. Rust:
+ * `openai::chat_reasoning_effort`. */
 function chatReasoningEffort(
   preset: CompatPreset,
   model: string,
   opts?: ChatOpts,
+  customConfigured?: string,
 ): { reasoning_effort?: string } {
+  if (customConfigured !== undefined) {
+    const effort = customReasoningEffort(customConfigured, model);
+    return effort ? { reasoning_effort: effort } : {};
+  }
   if (!opts?.disableThinking && !opts?.thinking) return {};
   const knobs = { disableThinking: opts.disableThinking, thinking: opts.thinking };
   const effort = coreCall<string | null>(
@@ -341,6 +538,11 @@ function chatReasoningEffort(
     knobs,
   );
   return effort ? { reasoning_effort: effort } : {};
+}
+
+/** The Custom provider's effective `reasoning_effort`, or null to omit the field. */
+function customReasoningEffort(configured: string | undefined, model: string): string | null {
+  return coreCall<string | null>("providers.custom_reasoning_effort", configured || "", model);
 }
 
 /** Every system message folded, in order, into one leading system message: for a preset

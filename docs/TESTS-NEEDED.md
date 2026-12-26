@@ -3,6 +3,32 @@
 Checks waiting for a real device. When one is done, record the result in [STATUS.md](STATUS.md) and
 delete it from this list.
 
+## 3.2.2: Streamed reasoning panel and Custom reasoning effort (added 2026-12-26)
+
+Built and unit-tested; the SSE read path and the collapsible panel have not run on a phone yet.
+
+- [ ] **Custom provider reasoning effort.** Settings ▸ API Keys ▸ Custom provider shows a **Reasoning effort**
+  dropdown (Off / Low / Medium / High), defaulted to High; saving persists it across restarts. With a DeepSeek model
+  id (e.g. `deepseek/deepseek-v4.1-flash-1214-free` on TokenRouter) and no saved value, the request body carries
+  `reasoning_effort: "high"`; switching to Off sends `"none"`; a plain chat model (llama, gpt-4o) with Off omits
+  the field. The same value reaches the native phone operator's wire (`NativeOperator.kt`).
+- [ ] **Live thinking panel.** Ask a question on a DeepSeek reasoning model: a collapsible **Thinking…** panel
+  appears above the reply and fills progressively while the model reasons; when the answer starts the panel folds
+  to **Reasoning** with a word count, and tapping it reopens the full reasoning. It never appears in TTS (muted/
+  speaking reads only the answer), never shows as part of the answer text, and never leaks into the next request's
+  history (check a follow-up turn's request or `recentTurns`). On Groq or Gemini with no reasoning output no panel
+  appears.
+- [ ] **Inline think tags.** A model/proxy that emits `thinking…/answer` in content (even split across chunks)
+  shows the thinking in the panel only; the bubble reads just the answer.
+- [ ] **Reasoning survives restore and tool rounds.** After a reasoning turn with a tool call, the final turn's
+  reasoning is kept across rounds and shown; reopen the chat or restart the app and the Reasoning panel is still
+  there, folded, with the same text. A model that returns reasoning only (empty answer) fails over cleanly instead
+  of showing blank or speaking the reasoning.
+- [ ] **Hedge while thinking.** A reasoning model that streams deltas past 6 s is not cancelled/hedged mid-thought;
+  a silent >6 s request still hedges as before, and the winning route's reasoning replaces any partial text shown.
+- [ ] **Gemini thought summaries.** If a Gemini/Vertex model returns `thought: true` parts, they appear in the
+  panel once, and only non-thought text is spoken/displayed.
+
 ## 3.2.1: Custom provider, aurora head and theme (added 2026-12-26)
 
 Built and unit/render-tested; the headless-Chrome visual pass checked the layout, not a phone.

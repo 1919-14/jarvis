@@ -170,9 +170,11 @@ same text, without the button, answers WhatsApp, Telegram and the PC.
 ### Slow routes lose their turn
 
 `ask.ts` logs each chat call and `fastFirst()` moves a route whose recent average is over
-8s behind the rest (remembered 10 minutes). A chat call unanswered after 6s is hedged with
-a second model, and whenever one of the (at most two) requests in flight fails, the next
-model starts at once instead of the turn waiting out the other's timeout. Every failure is
+8s behind the rest (remembered 10 minutes). A chat call with no answer and no streamed
+reasoning for 6s is hedged with a second model (`Flight.lastActivity` resets on every
+reasoning delta, so an actively thinking model is not hedged mid-thought), and whenever
+one of the (at most two) requests in flight fails, the next model starts at once instead
+of the turn waiting out the other's timeout. Every failure is
 recorded, the hedge's included; a 5xx or network failure keeps that model's other keys out
 of the rest of the pass, since "overloaded" is the model's, not the key's. (With Gemini
 overloaded a photo question took 58s and asked two models twice; the same trace now takes
@@ -236,7 +238,8 @@ values: Gemini 2.5 budgets 0 / 1024 (Pro takes 128 at least and 400s on 0; Flash
 `reasoning_effort: "low"` (it has no off), Qwen 3 `"none"` for a minimal round and `"low"`
 only on a point release that documents it (qwen3.8; qwen3-32b took only `none|default`).
 `disableThinking` wins, and it and the native operator's `wire()` send each model's
-furthest-down value (`openai::reasoning_effort`: Qwen 3 `"none"`, gpt-oss `"low"`). The completion review, the artifact writer and the operator
+furthest-down value (`openai::reasoning_effort`: Qwen 3 `"none"`, gpt-oss `"low"`). The Custom
+provider keeps its own saved reasoning level instead (see its section). The completion review, the artifact writer and the operator
 keep their own settings. Grounded web search (`tools/http.ts`) runs with thinking off, as
 the desktop does.
 
@@ -294,6 +297,23 @@ non-secret config (`BrainConfig`); the key is `customKey` in the Keystore
 - **Never in the native background plan.** `secretFor("custom")` is `null`
   (`operator/modelPlan.ts`): the base URL is user config, not a host `ModelPlan.kt` can
   allowlist, so closed-app calls (briefings, digests, background turns) skip Custom routes.
+- **Reasoning effort and streaming thinking.** `customReasoningEffort`
+  (`off`/`low`/`medium`/`high`, Settings ▸ Custom provider) is decided per request in Rust
+  (`providers::openai::custom_reasoning_effort`): a saved level wins; unset means High for
+  reasoning-named ids (DeepSeek, QwQ, o-series, …) and Off for plain chat models. Off omits
+  the field on a plain model and sends `"none"` to a reasoning-named one. The native
+  operator's `wire()` gets the same value. A chat turn passes
+  `ChatRequestContext.onReasoning`; `OpenAICompatProvider` then asks for `stream: true`,
+  reads SSE through `httpClient.openPlatformStream` (chunk by chunk; the timeout still
+  covers the whole body), forwards `reasoning_content`/`reasoning` deltas and inline
+  think-tag content as they arrive, and reassembles content and tool-call fragments —
+  reasoning never joins `text` or call arguments. Gemini thought parts (`p.thought`) are
+  captured as reasoning too. `ask.ts` forwards deltas only from the lead flight (a hedge
+  answers silently), and the 6s hedge timer waits on silence rather than an actively
+  streaming route. `turn/model.ts` accumulates the round's reasoning into
+  `TurnResult.reasoning`, delivered by `onReasoningFinal`; the chat shows it in a
+  collapsible panel (never spoken, never in TTS), restores it from saved turns, and
+  `MemoryStore.recentTurns` strips it so it is never sent back to a model.
 
 **Mistral takes only nine-character call ids** (`^[a-zA-Z0-9]{9}$`), and a request carries
 other routes' ids (`gemini-3`, Groq's `call_…`, a replayed `h1_0`). Its preset

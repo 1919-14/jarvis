@@ -8,6 +8,8 @@ export interface ToolChatMessage {
   id: string;
   role: string;
   text: string;
+  /** Reasoning/thinking shown in the collapsible panel; never spoken or sent as history. */
+  reasoning?: string;
   toolActivity?: ChatToolRow[];
   streaming?: boolean;
   finalized?: boolean;

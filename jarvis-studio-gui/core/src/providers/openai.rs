@@ -56,6 +56,43 @@ pub fn reasoning_effort(preset: &CompatShape, model: &str) -> Option<&'static st
     }
 }
 
+/// Reasoning-named model ids (DeepSeek, QwQ, o-series, …): a Custom endpoint pointing at
+/// one of these gets High reasoning by default unless the user chose a level.
+pub fn reasoning_model_like(model: &str) -> bool {
+    js::test(
+        r"deepseek|reason|thinking|qwq|magistral|(?:^|[^a-z])(?:r1|o1|o3|o4|gpt-5)(?:[^a-z]|$)",
+        "i",
+        model,
+    )
+}
+
+/// `reasoning_effort` for a Custom provider request, or `None` to leave the field out.
+///
+/// The user's saved level (off|low|medium|high) wins; when unset or unrecognised it is
+/// auto — High for reasoning-named models (DeepSeek and friends), Off for plain chat
+/// models. Off on a reasoning-named model sends "none" (reasoning endpoints that accept
+/// it stop thinking); on a plain model nothing is sent, since an unknown field can 400.
+pub fn custom_reasoning_effort(configured: &str, model: &str) -> Option<&'static str> {
+    let raw = js::trim(configured).to_ascii_lowercase();
+    let explicit = match raw.as_str() {
+        "off" => Some("off"),
+        "low" => Some("low"),
+        "medium" => Some("medium"),
+        "high" => Some("high"),
+        _ => None,
+    };
+    let effort = explicit.unwrap_or(if reasoning_model_like(model) {
+        "high"
+    } else {
+        "off"
+    });
+    if effort == "off" {
+        reasoning_model_like(model).then_some("none")
+    } else {
+        Some(effort)
+    }
+}
+
 /// `reasoning_effort` for one chat call with these knobs, or `None` to leave it out.
 ///
 /// Thinking off is [`reasoning_effort`]. A chat round's cap (`knobs.thinking`): gpt-oss
@@ -399,6 +436,41 @@ mod tests {
         let mistral = preset(json!({"maxTokensField": "max_tokens"}));
         assert_eq!(reasoning_effort(&mistral, "openai/gpt-oss-120b"), None);
         assert_eq!(reasoning_effort(&mistral, "qwen/qwen3.8-27b"), None);
+    }
+
+    #[test]
+    fn custom_reasoning_defaults_high_for_deepseek_and_off_for_plain_models() {
+        // Unset / unrecognised: auto.
+        assert_eq!(
+            custom_reasoning_effort("", "deepseek/deepseek-v4.1-flash-1214-free"),
+            Some("high")
+        );
+        assert_eq!(custom_reasoning_effort(" ", "some/qwq-32b"), Some("high"));
+        assert_eq!(custom_reasoning_effort("auto", "o3-mini"), Some("high"));
+        assert_eq!(
+            custom_reasoning_effort("", "meta-llama/llama-3.3-70b"),
+            None
+        );
+        assert_eq!(custom_reasoning_effort("", "gpt-4o-mini"), None);
+        // An explicit level always wins; Off asks a reasoning model not to think and
+        // leaves a plain model alone.
+        assert_eq!(
+            custom_reasoning_effort("low", "deepseek/deepseek-chat"),
+            Some("low")
+        );
+        assert_eq!(
+            custom_reasoning_effort("MEDIUM", "deepseek-chat"),
+            Some("medium")
+        );
+        assert_eq!(
+            custom_reasoning_effort("high", "llama-3.3-70b"),
+            Some("high")
+        );
+        assert_eq!(
+            custom_reasoning_effort("off", "deepseek/deepseek-chat"),
+            Some("none")
+        );
+        assert_eq!(custom_reasoning_effort("off", "llama-3.3-70b"), None);
     }
 
     #[test]

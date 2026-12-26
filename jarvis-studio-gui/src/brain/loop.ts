@@ -61,6 +61,9 @@ export interface TurnResult {
   /** What the model made of the request (intentLog.ts): `reply`'s class, and the tool
    *  groups it called from or loaded. Logged only. */
   intent?: { class?: string; groups: string[] };
+  /** Reasoning/thinking text from the model's rounds. Shown in the collapsible chat
+   *  panel; never spoken and never part of `reply`. */
+  reasoning?: string;
 }
 
 /**
@@ -109,6 +112,7 @@ export async function runTurn(
       resultActivities,
     );
     const output = await runTurnSteps(turn);
+    if (turn.reasoning) output.reasoning = turn.reasoning;
     if (needsReview(output, run, scopedDeps, turn)) {
       const blocked = beginReview(run, deps);
       const verificationStarted = Date.now();

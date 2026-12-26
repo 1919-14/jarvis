@@ -67,6 +67,7 @@ export function useChatActivity(memoryRef, setMessages, pushWarning) {
         id: replyId,
         role: "jarvis",
         text: "",
+        reasoning: "",
         streaming: true,
         finalized: false,
         toolActivity: [],
@@ -108,6 +109,22 @@ export function useChatActivity(memoryRef, setMessages, pushWarning) {
           message = updateChatToolActivity([message], replyId, event)[0];
           if (!storeRef.current.save(replyId, message.toolActivity || [], finished)) warn();
           setMessages((prev) => updateChatToolActivity(prev, replyId, event));
+        },
+        // Reasoning streams live into the message's collapsible panel; never spoken, never
+        // part of text. `onReasoningFinal` replaces it with the turn's complete reasoning.
+        onReasoning: (delta) => {
+          if (!delta) return;
+          message = { ...message, reasoning: (message.reasoning || "") + delta };
+          setMessages((prev) =>
+            prev.map((m) => (m.id === replyId ? { ...m, reasoning: message.reasoning } : m)),
+          );
+        },
+        onReasoningFinal: (text) => {
+          if (!text) return;
+          message = { ...message, reasoning: text };
+          setMessages((prev) =>
+            prev.map((m) => (m.id === replyId ? { ...m, reasoning: text } : m)),
+          );
         },
         // A phrasing to remember (ResponseRenderer LearnChip), at most one per reply.
         onPhrasing: (p) => {
@@ -153,7 +170,15 @@ export function useChatActivity(memoryRef, setMessages, pushWarning) {
       const finish = async (text, fix) => {
         finished = true;
         const actions = fix ? [...cards, { type: "fix", ...fix }] : cards;
-        const reply = { id: replyId, role: "jarvis", text, actions, finalized: true };
+        const reasoning = message.reasoning || "";
+        const reply = {
+          id: replyId,
+          role: "jarvis",
+          text,
+          actions,
+          finalized: true,
+          ...(reasoning ? { reasoning } : {}),
+        };
         message = finishChatToolReply([message], reply)[0];
         if (!storeRef.current.save(replyId, message.toolActivity || [], true)) warn();
         setMessages((prev) =>
@@ -166,6 +191,7 @@ export function useChatActivity(memoryRef, setMessages, pushWarning) {
             !(await memoryRef.current.updateChatTurn({
               role: "assistant",
               content: text,
+              ...(reasoning ? { reasoning } : {}),
               uiId: replyId,
             }))
           )
@@ -192,6 +218,7 @@ export function useChatActivity(memoryRef, setMessages, pushWarning) {
           text: turn.uiPending
             ? "Interrupted task. Review its saved activity before continuing."
             : (turn.display ?? turn.content),
+          ...(turn.role !== "user" && turn.reasoning ? { reasoning: turn.reasoning } : {}),
           finalized: true,
           actions: artifactCards(turn.trace),
           ...(rows ? { toolActivity: rows } : {}),

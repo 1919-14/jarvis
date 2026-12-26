@@ -86,6 +86,12 @@ export interface ChatRequestContext {
   parentId?: string;
   onToolActivity?: DispatchDeps["onToolActivity"];
   onDispatched?: DispatchDeps["onDispatched"];
+  /** Reasoning deltas while a reasoning model thinks: shown in the chat's collapsible
+   *  panel, never spoken and never part of the reply. */
+  onReasoning?: (delta: string) => void;
+  /** The complete reasoning text of this turn (all rounds): authoritative for the panel,
+   *  including models that don't stream it (Gemini thought summaries). */
+  onReasoningFinal?: (text: string) => void;
   /** Said aloud (mic, wake word, assistant sheet): the reply is heard, so it stays short. */
   spoken?: boolean;
   /** The user is driving (hands-free with earbuds, a car's audio: handsFree.ts): the reply

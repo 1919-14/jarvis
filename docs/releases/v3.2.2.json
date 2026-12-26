@@ -1,0 +1,23 @@
+{
+  "versionName": "3.2.2",
+  "title": "See how reasoning models think, and choose how hard they think",
+  "features": [
+    {
+      "id": "thinking-panel",
+      "title": "Live reasoning panel",
+      "description": "Reasoning models stream their chain of thought into a collapsible Thinking / Reasoning panel above the reply. It folds away once the answer starts, can be reopened, is saved with the chat, and is never spoken aloud."
+    },
+    {
+      "id": "custom-reasoning-effort",
+      "title": "Pick your reasoning effort",
+      "description": "Settings ▸ Custom provider now has an Off / Low / Medium / High reasoning dropdown. High is the default for DeepSeek models; plain chat models stay Off unless you choose otherwise."
+    }
+  ],
+  "fixes": [
+    {
+      "id": "think-tags-never-spoken",
+      "title": "Inline thinking stays out of the answer",
+      "description": "Models or gateways that embed thinking in content tags no longer read that thinking as the answer — it goes to the reasoning panel instead."
+    }
+  ]
+}

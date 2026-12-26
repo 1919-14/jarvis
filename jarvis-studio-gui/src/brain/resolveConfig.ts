@@ -41,6 +41,7 @@ export interface StoredKeys {
   customKey?: string;
   customBaseUrl?: string;
   customModel?: string;
+  customReasoningEffort?: string;
   model?: string;
   pinnedLocation?: string;
   /** auto | vertex | gemini | groq | openrouter | nvidia | mistral | custom */
@@ -129,6 +130,7 @@ export function resolveBrainConfig(stored: StoredKeys): BrainConfig {
     pinnedLocation: stored.pinnedLocation || "",
     customBaseUrl: (stored.customBaseUrl || "").trim() || TOKENROUTER_BASE_URL,
     customModel: (stored.customModel || "").trim(),
+    customReasoningEffort: (stored.customReasoningEffort || "").trim().toLowerCase(),
   };
   if (choice.tier === "vertex") {
     cfg.vertexProject = vertexProject(stored.vertexSaJson);

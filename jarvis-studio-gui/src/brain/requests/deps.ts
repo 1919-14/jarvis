@@ -125,6 +125,9 @@ export function makeDeps(
         ...event,
         ...(request?.parentId && !event.parentId ? { parentId: request.parentId } : {}),
       }),
+    // An information-only consultation is a separate helper turn: its reasoning must not
+    // mix into the visible chat's panel.
+    ...(request?.onReasoning && !scope?.consultation ? { onReasoning: request.onReasoning } : {}),
     getToolAvailability: platform.toolAvailability?.bind(platform),
     ...(scope?.onlyTools ? { onlyTools: scope.onlyTools } : {}),
   };

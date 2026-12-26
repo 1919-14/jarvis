@@ -76,6 +76,13 @@ const TTS_OPTS = [
   { value: "off", label: "Off", short: "Off" },
 ];
 
+const CUSTOM_REASONING_EFFORTS = [
+  { id: "off", name: "Off", note: "Ask the model not to reason (plain chat models are unaffected)." },
+  { id: "low", name: "Low", note: "Quick reasoning — fastest replies." },
+  { id: "medium", name: "Medium", note: "Balanced reasoning depth and latency." },
+  { id: "high", name: "High", note: "Deepest reasoning — default for DeepSeek models." },
+];
+
 const PROVIDER_NAME = {
   auto: "Auto",
   vertex: "Vertex AI",
@@ -443,6 +450,9 @@ export default function Settings({
     sysInfo.custom_base_url || TOKENROUTER_BASE_URL,
   );
   const [customModelInput, setCustomModelInput] = useState(sysInfo.custom_model || "");
+  const [customReasoningEffort, setCustomReasoningEffort] = useState(
+    sysInfo.custom_reasoning_effort || "high",
+  );
   const [tavilyKey, setTavilyKey] = useState("");
   const [keenableKey, setKeenableKey] = useState("");
   const [elevenKey, setElevenKey] = useState("");
@@ -551,8 +561,9 @@ export default function Settings({
       cfg.bg_answer = bgAnswer;
       if (telegramToken.trim()) cfg.telegram_bot_token = telegramToken.trim();
     }
-    // Custom provider: base URL, saved model and key are shared by both shells.
+    // Custom provider: base URL, saved model, reasoning level and key are shared by both shells.
     cfg.custom_base_url = customBaseUrl.trim() || TOKENROUTER_BASE_URL;
+    cfg.custom_reasoning_effort = customReasoningEffort;
     if (providerMode === "custom" && chatModel !== "auto") cfg.custom_model = chatModel;
     else if (customModelInput.trim()) cfg.custom_model = customModelInput.trim();
     else cfg.custom_model = "";
@@ -663,6 +674,26 @@ export default function Settings({
                 autoComplete="off"
                 spellCheck={false}
               />
+            </Field>
+            <Field
+              label="Reasoning effort"
+              hint={
+                CUSTOM_REASONING_EFFORTS.find((e) => e.id === customReasoningEffort)?.note ||
+                "High is the default for DeepSeek models."
+              }
+            >
+              <select
+                className="sp-input"
+                value={customReasoningEffort}
+                onChange={(e) => setCustomReasoningEffort(e.target.value)}
+                aria-label="Custom provider reasoning effort"
+              >
+                {CUSTOM_REASONING_EFFORTS.map((e) => (
+                  <option key={e.id} value={e.id}>
+                    {e.name}
+                  </option>
+                ))}
+              </select>
             </Field>
             {!sysInfo.has_custom_key && <Warn>Add a Custom provider API key in API keys.</Warn>}
           </>
@@ -1027,6 +1058,31 @@ export default function Settings({
               <div className="sp-desc">
                 Used when the provider is Custom and chat model is Auto, or pick the model from the
                 dropdown after the key is saved.
+              </div>
+            </div>
+          )}
+          {IS_MOBILE && (
+            <div className="sp-field">
+              <label className="sp-label" htmlFor="custom-reasoning">
+                Reasoning effort
+              </label>
+              <select
+                id="custom-reasoning"
+                className="sp-input"
+                value={customReasoningEffort}
+                onChange={(e) => setCustomReasoningEffort(e.target.value)}
+                aria-label="Custom provider reasoning effort"
+              >
+                {CUSTOM_REASONING_EFFORTS.map((e) => (
+                  <option key={e.id} value={e.id}>
+                    {e.name}
+                  </option>
+                ))}
+              </select>
+              <div className="sp-desc">
+                {CUSTOM_REASONING_EFFORTS.find((e) => e.id === customReasoningEffort)?.note ||
+                  "High is the default for DeepSeek models."}{" "}
+                Reasoning streams into a collapsible panel in chat and is never spoken aloud.
               </div>
             </div>
           )}

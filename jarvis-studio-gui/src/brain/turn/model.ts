@@ -21,6 +21,8 @@ export async function askModel(turn: TurnState): Promise<LLMReply> {
     signal: deps.signal,
     // The model's thinking is most of a round's wait: capped by the request's class.
     capThinking: true,
+    // Live reasoning deltas for the chat panel (never spoken, never the answer).
+    ...(deps.onReasoning ? { onReasoning: deps.onReasoning } : {}),
     onRouteEvent: (event: RouteEvent) =>
       count(
         run.metrics,
@@ -47,6 +49,11 @@ export async function askModel(turn: TurnState): Promise<LLMReply> {
       if (!forced || !answeredBadly(err)) throw err;
       count(run.metrics, "empty_retries");
       out = await chatOverLadder(convo, offered, deps.config, onFallback, opts);
+    }
+    // Keep the turn's reasoning across rounds (the live deltas already reached the chat).
+    if (out.reasoning) {
+      if (turn.reasoning && !turn.reasoning.endsWith("\n")) turn.reasoning += "\n";
+      turn.reasoning += out.reasoning;
     }
     noteIntentClass(turn, out);
     return asAnswer(out);
@@ -91,5 +98,6 @@ function asAnswer(out: LLMReply): LLMReply {
     toolCalls: [],
     ...(labels.every((l) => typeof l === "boolean") ? { saysDone: labels.includes(true) } : {}),
     ...(device.every((l) => typeof l === "boolean") ? { aboutDevice: device.includes(true) } : {}),
+    ...(out.reasoning ? { reasoning: out.reasoning } : {}),
   };
 }

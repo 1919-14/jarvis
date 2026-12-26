@@ -152,6 +152,8 @@ export function useStoredConfig(pushWarning) {
         if (typeof cfg.custom_base_url === "string")
           next.customBaseUrl = cfg.custom_base_url.trim();
         if (typeof cfg.custom_model === "string") next.customModel = cfg.custom_model.trim();
+        if (typeof cfg.custom_reasoning_effort === "string")
+          next.customReasoningEffort = cfg.custom_reasoning_effort.trim().toLowerCase();
         if (typeof cfg.conversation_mode === "boolean")
           next.conversationMode = cfg.conversation_mode;
         if (typeof cfg.calendar_sync === "boolean") next.calendarSync = cfg.calendar_sync;

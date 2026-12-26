@@ -109,7 +109,7 @@ export async function turn(
     includeConversation,
   );
 
-  const { reply, toolResults, status, intent } = await runTurn(
+  const { reply, toolResults, status, intent, reasoning } = await runTurn(
     messages,
     tools,
     deps,
@@ -159,6 +159,15 @@ export async function turn(
   // follow-up works from JARVIS's own description of it. Keep the last one in memory if
   // follow-ups about details turn out to matter.
   if (scope?.consultation) return { reply, toolResults, status };
+  // The complete reasoning for this turn (authoritative over streamed deltas, and the
+  // only delivery for models that don't stream it). Never spoken, never in `reply`.
+  if (reasoning) {
+    try {
+      request?.onReasoningFinal?.(reasoning);
+    } catch {
+      /* Observer only. */
+    }
+  }
   const external = scope?.external ? { external: true } : {};
   await rememberTurn(
     ctx,
@@ -178,7 +187,13 @@ export async function turn(
   );
   await rememberTurn(
     ctx,
-    { role: "assistant", content: reply, trace: traceOf(toolResults), ...external },
+    {
+      role: "assistant",
+      content: reply,
+      ...(reasoning ? { reasoning } : {}),
+      trace: traceOf(toolResults),
+      ...external,
+    },
     request,
   );
   return { reply, toolResults, status };

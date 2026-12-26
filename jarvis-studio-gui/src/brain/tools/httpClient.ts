@@ -227,6 +227,66 @@ export function platformFetch(timeoutMs?: number): typeof fetch {
     resilientFetch(url, init ?? {}, timeoutMs)) as typeof fetch;
 }
 
+/**
+ * Open a streaming request: answers as soon as the response headers arrive, leaving the
+ * body to be read chunk by chunk (OpenAI-compatible reasoning streams as SSE). `done()`
+ * must be called when reading finishes or is abandoned; it clears the timeout and unlinks
+ * the caller's signal. The timeout covers the whole body, as `resilientFetch` does for
+ * buffered requests.
+ */
+export async function openPlatformStream(
+  url: string,
+  init: RequestInit = {},
+  timeoutMs = 30000,
+): Promise<{ res: Response; done: () => void }> {
+  const controller = new AbortController();
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
+  const external = init.signal as AbortSignal | null | undefined;
+  const hangUp = () => controller.abort();
+  if (external?.aborted) hangUp();
+  else external?.addEventListener("abort", hangUp, { once: true });
+  const opts: RequestInit = { ...init, signal: controller.signal };
+  const done = () => {
+    clearTimeout(timer);
+    external?.removeEventListener("abort", hangUp);
+  };
+  const failure = (err: unknown, nativeErr?: unknown) =>
+    requestFailure(
+      url,
+      timedOut ? `timed out after ${Math.ceil(timeoutMs / 1000)}s` : err,
+      nativeErr,
+    );
+  try {
+    let res: Response;
+    if (inTauri()) {
+      try {
+        res = await (tauriFetch as typeof fetch)(url, opts);
+      } catch (e) {
+        if (controller.signal.aborted) throw failure(e);
+        try {
+          res = await fetch(url, stripForbidden(opts));
+        } catch (fallbackErr) {
+          throw failure(fallbackErr, e);
+        }
+      }
+    } else {
+      try {
+        res = await fetch(url, stripForbidden(opts));
+      } catch (e) {
+        throw failure(e);
+      }
+    }
+    return { res, done };
+  } catch (e) {
+    done();
+    throw e;
+  }
+}
+
 export interface HttpOptions {
   method?: "GET" | "POST";
   /** Plain-text or form body for POST. */

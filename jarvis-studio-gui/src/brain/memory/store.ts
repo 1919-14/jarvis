@@ -330,7 +330,7 @@ export class PersistentStore implements MemoryStore {
         (turn) => !turn.external && !turn.uiPending && !excludeUiIds.includes(turn.uiId ?? ""),
       )
       .slice(-limit)
-      .map(({ uiId: _id, uiPending: _pending, ...turn }) => turn);
+      .map(({ uiId: _id, uiPending: _pending, reasoning: _reasoning, ...turn }) => turn);
   }
 
   readChatTurns(): ChatMessage[] {
@@ -348,6 +348,7 @@ export class PersistentStore implements MemoryStore {
       ...(message.display ? { display: message.display } : {}),
       ...(message.external ? { external: true } : {}),
       ...(message.routine ? { routine: message.routine } : {}),
+      ...(message.reasoning ? { reasoning: clip(message.reasoning) } : {}),
       uiId: message.uiId,
       uiPending: message.uiPending === true,
     };
@@ -363,6 +364,7 @@ export class PersistentStore implements MemoryStore {
       ...(message.display ? { display: message.display } : {}),
       ...(message.external ? { external: true } : {}),
       ...(message.routine ? { routine: message.routine } : {}),
+      ...(message.reasoning ? { reasoning: clip(message.reasoning) } : {}),
       uiId: message.uiId,
       uiPending: message.uiPending === true,
     });
@@ -378,6 +380,7 @@ export class PersistentStore implements MemoryStore {
       content: clip(message.content),
       ...(message.display ? { display: message.display } : {}),
       ...(message.trace ? { trace: message.trace } : {}),
+      ...(message.reasoning ? { reasoning: clip(message.reasoning) } : {}),
       uiPending: false,
     });
     const turns = readJson<ChatMessage[]>(this.kv, TURNS_KEY, []);
@@ -401,7 +404,11 @@ export class PersistentStore implements MemoryStore {
 
   async appendTurn(message: ChatMessage): Promise<void> {
     const turns = readJson<ChatMessage[]>(this.kv, TURNS_KEY, []);
-    turns.push({ ...message, content: clip(message.content) });
+    turns.push({
+      ...message,
+      content: clip(message.content),
+      ...(message.reasoning ? { reasoning: clip(message.reasoning) } : {}),
+    });
     // Keep only the last MAX_TURNS so persisted history stays bounded.
     writeJson(this.kv, TURNS_KEY, turns.slice(-MAX_TURNS));
   }

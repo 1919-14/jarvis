@@ -25,6 +25,9 @@ export interface LLMReply {
   /** The model stopped at its output limit (Gemini MAX_TOKENS, OpenAI-style "length"):
    *  the text ends mid-way. */
   cutOff?: boolean;
+  /** Reasoning/thinking text the model produced, separate from the answer. Shown in the
+   *  chat's collapsible panel; never spoken, never part of `text`, never sent back as history. */
+  reasoning?: string;
 }
 
 export interface LLMProvider {
@@ -78,6 +81,9 @@ export interface ChatOpts {
   /** Require a function call (Gemini mode ANY, OpenAI-style tool_choice "required") where
    *  the provider documents it; elsewhere the call stays on auto. */
   forceTool?: boolean;
+  /** Receives reasoning/thinking deltas as a reasoning model produces them (streamed over
+   *  SSE where the provider supports it). The answer stays separate in `LLMReply.text`. */
+  onReasoning?: (delta: string) => void;
 }
 
 import { GeminiProvider } from "./gemini";

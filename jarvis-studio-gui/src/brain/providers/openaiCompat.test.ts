@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 
 let body: unknown = null;
 let status = 200;
+let streamBody: string | null = null;
 let sent: Record<string, unknown> = {};
 let sentUrl = "";
 let sentHeaders: Record<string, string> | undefined = undefined;
@@ -11,6 +12,23 @@ vi.mock("../tools/httpClient", () => ({
     sentHeaders = init.headers;
     sent = JSON.parse(init.body) as Record<string, unknown>;
     return new Response(JSON.stringify(body), { status });
+  },
+  openPlatformStream: async (
+    _url: string,
+    init: { body: string; headers?: Record<string, string> },
+  ) => {
+    sentUrl = _url;
+    sentHeaders = init.headers;
+    sent = JSON.parse(init.body) as Record<string, unknown>;
+    if (streamBody !== null)
+      return {
+        res: new Response(streamBody, {
+          status: 200,
+          headers: { "content-type": "text/event-stream" },
+        }),
+        done: () => {},
+      };
+    return { res: new Response(JSON.stringify(body), { status }), done: () => {} };
   },
 }));
 
@@ -218,6 +236,108 @@ describe("OpenAICompatProvider — reasoning effort", () => {
     expect((await wire("qwen/qwen3.8-27b")).reasoningEffort).toBe("none");
     expect((await wire("openai/gpt-oss-120b")).reasoningEffort).toBe("low");
     expect(await wire("llama-3.3-70b-versatile")).not.toHaveProperty("reasoningEffort");
+  });
+
+  it("gives the Custom provider its saved level, High by default for DeepSeek", async () => {
+    const custom = (configured?: string) =>
+      ({ keys: { custom: ["k"] }, customBaseUrl: "https://api.tokenrouter.com/v1", customModel: "m", customReasoningEffort: configured }) as unknown as BrainConfig;
+    const customEffort = async (configured: string | undefined, model: string) => {
+      body = { choices: [{ message: { role: "assistant", content: "ok" } }] };
+      status = 200;
+      await new OpenAICompatProvider(custom(configured), "custom").chat(
+        [{ role: "user", content: "hi" }],
+        [],
+        { model },
+      );
+      return sent.reasoning_effort;
+    };
+    expect(await customEffort(undefined, "deepseek/deepseek-v4.1-flash-1214-free")).toBe("high");
+    expect(await customEffort("", "meta-llama/llama-3.3-70b")).toBeUndefined();
+    expect(await customEffort("low", "deepseek/deepseek-chat")).toBe("low");
+    expect(await customEffort("off", "deepseek/deepseek-chat")).toBe("none");
+    expect(await customEffort("off", "meta-llama/llama-3.3-70b")).toBeUndefined();
+    // wire() for the native operator carries the same decision.
+    const wire = (configured: string | undefined, model: string) =>
+      new OpenAICompatProvider(custom(configured), "custom").wire({ model, keyIndex: 0 });
+    expect((await wire(undefined, "deepseek/deepseek-chat")).reasoningEffort).toBe("high");
+    expect(await wire("off", "llama-3.3-70b")).not.toHaveProperty("reasoningEffort");
+  });
+});
+
+describe("OpenAICompatProvider — reasoning streaming", () => {
+  const cfg = {
+    keys: { custom: ["k"] },
+    customBaseUrl: "https://api.tokenrouter.com/v1",
+    customModel: "deepseek/deepseek-chat",
+    customReasoningEffort: "high",
+  } as unknown as BrainConfig;
+
+  it("streams reasoning deltas, keeps inline think blocks out of the answer, and reassembles calls", async () => {
+    const chunks = [
+      { choices: [{ delta: { reasoning_content: "First I " } }] },
+      { choices: [{ delta: { reasoning_content: "think." } }] },
+      { choices: [{ delta: { content: "<thi" } }] },
+      { choices: [{ delta: { content: "nk>More</think>Answer " } }] },
+      {
+        choices: [
+          {
+            delta: {
+              tool_calls: [
+                { index: 0, id: "c1", function: { name: "reply", arguments: '{"text":"Ans' } },
+              ],
+            },
+          },
+        ],
+      },
+      {
+        choices: [
+          { delta: { tool_calls: [{ index: 0, function: { arguments: 'wer"}' } }] }, finish_reason: "stop" },
+        ],
+      },
+    ];
+    const sse = chunks.map((c) => `data: ${JSON.stringify(c)}\n\n`).join("") + "data: [DONE]\n\n";
+    // Split the wire bytes mid-JSON to prove the line buffer reassembles chunks.
+    streamBody = sse;
+    const deltas: string[] = [];
+    const reply = await new OpenAICompatProvider(cfg, "custom").chat(
+      [{ role: "user", content: "hi" }],
+      [{ name: "reply", description: "answer" }],
+      {
+        model: "deepseek/deepseek-chat",
+        forceTool: true,
+        onReasoning: (d) => deltas.push(d),
+      },
+    );
+    expect(sent.stream).toBe(true);
+    expect(deltas.join("")).toBe("First I think.More");
+    expect(reply.text).toBe("Answer");
+    expect(reply.reasoning).toBe("First I think.More");
+    expect(reply.toolCalls).toMatchObject([
+      { id: "c1", name: "reply", args: { text: "Answer" } },
+    ]);
+    streamBody = null;
+  });
+
+  it("splits inline think tags out of a non-streamed reply and never speaks them", async () => {
+    body = {
+      choices: [
+        {
+          message: {
+            role: "assistant",
+            content: "<think>secret reasoning</think>The answer.",
+            reasoning_content: "channel ",
+          },
+        },
+      ],
+    };
+    const openrouter = { keys: { openrouter: ["k"] } } as unknown as BrainConfig;
+    const reply = await new OpenAICompatProvider(openrouter, "openrouter").chat(
+      [{ role: "user", content: "hi" }],
+      [],
+      { model: "some/model:free" },
+    );
+    expect(reply.text).toBe("The answer.");
+    expect(reply.reasoning).toBe("channel secret reasoning");
   });
 });
 

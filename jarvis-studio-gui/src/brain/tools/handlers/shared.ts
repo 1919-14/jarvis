@@ -27,6 +27,8 @@ import type { ToolActivityContext, ToolActivityObserver } from "../../toolActivi
 
 export interface DispatchDeps {
   onToolActivity?: ToolActivityObserver;
+  /** Reasoning/thinking deltas for the chat's collapsible panel (never spoken). */
+  onReasoning?: (delta: string) => void;
   toolActivity?: ToolActivityContext;
   getToolAvailability?: () => Promise<AvailabilityMap>;
   reconcileActionOutcome?: (resultId: string) => Promise<ToolResult>;

@@ -65,6 +65,9 @@ export interface BrainConfig {
   customBaseUrl?: string;
   /** The saved model id for the Custom provider, used when routing there in Auto. */
   customModel?: string;
+  /** Reasoning effort for the Custom provider: "off" | "low" | "medium" | "high". Unset
+   *  means auto — High for reasoning-named models (DeepSeek, …), Off for plain chat models. */
+  customReasoningEffort?: string;
 }
 
 export const DEFAULT_CONFIG: BrainConfig = {

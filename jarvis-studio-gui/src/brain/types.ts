@@ -32,6 +32,10 @@ export interface ChatMessage {
   /** For role:"assistant" in saved history — the calls behind this answer. index.ts
    *  replays them as calls and results; providers never read this field. */
   trace?: ToolTrace[];
+  /** For role:"assistant" in saved history — reasoning/thinking the model showed. Shown
+   *  in the chat's collapsible panel; never sent back to a model (`recentTurns` strips it)
+   *  and never spoken. */
+  reasoning?: string;
   /** Local transcript binding only. Removed by MemoryStore.recentTurns before inference. */
   uiId?: string;
   uiPending?: boolean;

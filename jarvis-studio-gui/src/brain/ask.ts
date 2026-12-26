@@ -148,6 +148,8 @@ export interface AskOpts {
   /** One line per model request as it settles ("gemini-2.5-flash ok 3.1s", "… HTTP 429 0.4s"):
    *  release builds keep the console from logcat, so the Tasks sheet shows these instead. */
   onAttempt?: (line: string) => void;
+  /** Reasoning/thinking deltas as the winning route produces them (live chat panel). */
+  onReasoning?: (delta: string) => void;
 }
 
 /** A failed request in a few words: the HTTP status, or the error's first words. */
@@ -285,12 +287,22 @@ export async function chatOverLadder(
    * each asked again.
    */
   async function tryRoutes(routes: quota.Route[]): Promise<LLMReply | null> {
-    type Flight = { route: quota.Route; ctl: AbortController; started: number };
+    type Flight = {
+      route: quota.Route;
+      ctl: AbortController;
+      started: number;
+      /** Last moment this flight produced anything (reasoning delta): an actively
+       *  streaming route is not "slow", so the hedge timer waits on silence. */
+      lastActivity: number;
+    };
     type Settled = { flight: Flight } & (
       { ok: true; reply: LLMReply } | { ok: false; err: unknown }
     );
     const queue = [...routes];
     const flying = new Map<Flight, Promise<Settled>>();
+    // Only the first live flight forwards streamed reasoning to the UI; a hedge that
+    // starts later answers silently and its reasoning is taken from the winning reply.
+    let reasoningLead: Flight | null = null;
     // Overloaded or unreachable this pass: that's the model, not the key, so its other keys
     // wait for the next pass rather than being asked now.
     const downThisPass = new Set<string>();
@@ -307,10 +319,27 @@ export async function chatOverLadder(
       return i < 0 ? undefined : queue.splice(i, 1)[0];
     };
     const launch = (route: quota.Route) => {
-      const flight: Flight = { route, ctl: linkedAbort(opts?.signal), started: Date.now() };
+      const flight: Flight = {
+        route,
+        ctl: linkedAbort(opts?.signal),
+        started: Date.now(),
+        lastActivity: Date.now(),
+      };
+      if (!reasoningLead) reasoningLead = flight;
       flying.set(
         flight,
-        ask(route, flight.ctl.signal).then((s): Settled => ({ ...s, flight })),
+        ask(
+          route,
+          flight.ctl.signal,
+          () => {
+            flight.lastActivity = Date.now();
+          },
+          opts?.onReasoning
+            ? (delta) => {
+                if (reasoningLead === flight) opts.onReasoning?.(delta);
+              }
+            : undefined,
+        ).then((s): Settled => ({ ...s, flight })),
       );
     };
     const cancelAll = () => {
@@ -334,7 +363,7 @@ export async function chatOverLadder(
       let timer: ReturnType<typeof setTimeout> | undefined;
       const slow = lone
         ? new Promise<null>((r) => {
-            timer = setTimeout(() => r(null), HEDGE_AFTER_MS - (Date.now() - lone.started));
+            timer = setTimeout(() => r(null), HEDGE_AFTER_MS - (Date.now() - lone.lastActivity));
           })
         : null;
       const settled = await Promise.race([...flying.values(), ...(slow ? [slow] : [])]);
@@ -353,6 +382,8 @@ export async function chatOverLadder(
         continue;
       }
       flying.delete(settled.flight);
+      if (reasoningLead === settled.flight)
+        reasoningLead = [...flying.keys()][0] ?? null;
       if (settled.ok) {
         const { route, started } = settled.flight;
         for (const loser of flying.keys()) {
@@ -462,6 +493,8 @@ export async function chatOverLadder(
   function ask(
     route: quota.Route,
     signal: AbortSignal,
+    onActivity: () => void,
+    onReasoning?: (delta: string) => void,
   ): Promise<{ ok: true; reply: LLMReply } | { ok: false; err: unknown }> {
     opts?.onRouteEvent?.("request");
     markWarm(cfg, route);
@@ -475,6 +508,16 @@ export async function chatOverLadder(
         keyIndex: route.keyIndex,
         signal,
         ...(thinking ? { thinking } : {}),
+        // Explicitly override AskOpts.onReasoning: a route only streams reasoning when the
+        // ladder's lead wrapper hands it one; the raw callback must not bypass the lead.
+        ...(onReasoning
+          ? {
+              onReasoning: (delta: string) => {
+                onActivity();
+                onReasoning(delta);
+              },
+            }
+          : { onReasoning: undefined }),
       })
       .then(
         (reply) => {

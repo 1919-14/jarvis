@@ -16,6 +16,7 @@ import { getAccessToken, extractProjectId } from "./vertexAuth";
 import { ProviderError, retryAfterMsFrom } from "../errorClass";
 import * as quota from "../quota";
 import { coreCall } from "../core";
+import { splitInlineThinking } from "./reasoning";
 import type { ChatOpts, LLMProvider, LLMReply, ProviderWire } from "./index";
 
 /** Build a Gemini `generationConfig` from the per-call knobs. Turning thinking off is
@@ -82,9 +83,19 @@ export class GeminiProvider implements LLMProvider {
     });
     // Vertex authenticates with the Service Account JSON, not an API key — one
     // credential, so that route always sits at index 0.
-    return t.serviceAccount
-      ? this.finalize(res, "vertex", { provider: "vertex", model: t.model, keyIndex: 0 })
-      : this.finalize(res, this.name, { provider: this.name, model: t.model, keyIndex });
+    const reply = t.serviceAccount
+      ? await this.finalize(res, "vertex", { provider: "vertex", model: t.model, keyIndex: 0 })
+      : await this.finalize(res, this.name, { provider: this.name, model: t.model, keyIndex });
+    // Gemini thought summaries (when the model sends them) are reasoning, not answer:
+    // deliver them to the chat panel once. It is never part of `text` or spoken.
+    if (reply.reasoning && opts?.onReasoning) {
+      try {
+        opts.onReasoning(reply.reasoning);
+      } catch {
+        /* Observer only. */
+      }
+    }
+    return reply;
   }
 
   /** Where and how the native phone operator should POST for this route. */
@@ -347,10 +358,14 @@ let callSeq = 0;
 export function parseResponse(json: GeminiResponse | null, model?: string): LLMReply {
   const parts = json?.candidates?.[0]?.content?.parts ?? [];
   let text = "";
+  let reasoning = "";
   const toolCalls: ToolCall[] = [];
   for (const p of parts) {
-    // Reasoning, not answer — never show or speak it.
-    if (typeof p.text === "string" && p.thought !== true) text += p.text;
+    // Thought parts are reasoning, not answer — shown in the collapsible panel, never spoken.
+    if (typeof p.text === "string") {
+      if (p.thought === true) reasoning += p.text;
+      else text += p.text;
+    }
     if (p.functionCall) {
       toolCalls.push({
         id: `gemini-${callSeq++}`,
@@ -361,8 +376,16 @@ export function parseResponse(json: GeminiResponse | null, model?: string): LLMR
       });
     }
   }
+  // Inline think-tag blocks in the answer are reasoning too.
+  const [inlineThink, answer] = splitInlineThinking(text);
+  if (inlineThink) reasoning += inlineThink;
   const cutOff = json?.candidates?.[0]?.finishReason === "MAX_TOKENS";
-  return { text: text.trim(), toolCalls, ...(cutOff ? { cutOff } : {}) };
+  return {
+    text: answer.trim(),
+    toolCalls,
+    ...(reasoning ? { reasoning } : {}),
+    ...(cutOff ? { cutOff } : {}),
+  };
 }
 
 /**
